@@ -145,6 +145,7 @@ object Studio {
                 when {
                     target == "ref" -> { Native.setReference(id); say("REFERENCE LOADED") }
                     target.startsWith("pad ") -> { Native.cmd("pad $selTrack ${target.substring(4)} smp $id"); say("ON THE PAD") }
+                    target == "crystal" -> { Native.cmd("cry load $id"); Native.cmd("cry on 1"); say("POURED INTO THE BAG") }
                     target == "track" -> { Native.cmd("trk smp $selTrack $id"); Native.cmd("trk name $selTrack " + q(name)); say("LOADED") }
                     else -> { val t = Native.cmd("trk add 2").toIntOrNull() ?: -1; if (t >= 0) { Native.cmd("trk smp $t $id"); Native.cmd("trk name $t " + q(name)); Native.cmd("blk add $t 4 \"BLOCK 1\""); Native.cmd("n $t 0 0 96 60 0.9"); Native.cmd("pl add $t 0 0"); Native.cmd("ed $t 0"); Native.cmd("sel track $t"); selTrack = t; say("NEW TRACK · ITS BLOCK IS AT BAR 1") } else say("NO ROOM FOR ANOTHER TRACK") }
                 }

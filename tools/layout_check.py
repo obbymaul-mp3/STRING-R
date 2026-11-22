@@ -47,12 +47,21 @@ async def main():
                 await cmd(top,'sel rmode 1'); await shot(top,f'ring_top_keys{tr}'); await shot(bot,f'ring_keys{tr}'); await cmd(top,'sel rmode 0')
                 for v,nm in ((3,'files'),(2,'wave')): await cmd(top,f'sel view {v}'); await shot(top,f'ring_top_{nm}{tr}')
                 await cmd(top,'sel view 0')
-            for pg,nm in ((1,'sound'),(2,'groove'),(3,'fx'),(4,'master')):
+            for pg,nm in ((1,'forge'),(2,'groove'),(3,'fx'),(4,'rice'),(5,'master')):
                 if tr not in (0,1,4,5) and pg!=1: continue
                 await cmd(top,f'sel rpage {pg}'); await shot(bot,f'ring_{nm}{tr}')
+                if pg in (1,4) and tr in (0,5): await shot(top,f'ring_top_{nm}{tr}')
+                if pg==4 and tr==0:
+                    for c in ('cry on 1','cry p 15 1','cry sync 1','cry lock 1','cry p 16 1'): await cmd(top,c)
+                    await shot(bot,'ring_rice_open'); await shot(top,'ring_top_rice_open'); await cmd(top,'cry mode 0'); await shot(top,'ring_top_rice_sample'); await cmd(top,'cry on 0')
                 if pg==1 and tr==6:
-                    for ty in (2,3,1): await cmd(top,f'trk type {tr} {ty}'); await shot(bot,f'ring_sound{tr}_type{ty}')
+                    for ty in (2,3,1): await cmd(top,f'trk type {tr} {ty}'); await shot(bot,f'ring_sound{tr}_type{ty}'); await shot(top,f'ring_top_forge{tr}_type{ty}')
                     await cmd(top,f'trk type {tr} 2'); await cmd(top,f'p {tr} 22 1'); await shot(bot,f'ring_sound{tr}_grain'); await cmd(top,f'trk type {tr} 1')
+            if tr in (2,6):
+                await cmd(top,'sel rpage 0')
+                for bars in (2,4,8):
+                    await cmd(top,f'rlen {tr} 0 {bars}'); await cmd(top,f'n {tr} 0 {(bars*16-1)*24} 6 {0 if tr<4 else 61} 0.8 25'); await cmd(top,f'sel rpg {bars-1}'); await cmd(top,f'sel rhand {bars*16-1}'); await shot(top,f'ring_top{tr}_len{bars*16}'); await shot(bot,f'ring_pads{tr}_len{bars*16}')
+                await cmd(top,f'rlen {tr} 0 1'); await cmd(top,'sel rpg 0'); await cmd(top,'sel rhand -1')
             if tr==0: await shot(top,'ring_top_otherpage')
         await cmd(top,'sel rpage 0'); await cmd(top,'stop')
         if 'legacy' in sys.argv:

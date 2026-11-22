@@ -6,6 +6,7 @@
 #include <mutex>
 #include <sstream>
 #include "sm_voices.h"
+#include "sm_crystal.h"
 
 namespace sm {
 constexpr int MAXT = 16, NP = 36, CH = 32, TPS = 24, BAR = 384, MAXBARS = 64, MAXSTEPS = MAXBARS * 16, NM = 16, NPADS = 16;
@@ -56,7 +57,7 @@ struct Engine {
   float bpm = 140, swing = 0, M[NM], perf[4] = {0.5f, 0, 0, 0}; int keyRoot = 9, scale = 1, mode = 0, edT = 0, edB = 0, loopA = 0, loopB = 4; double tick = 0; bool playing = false, recOn = false, loopOn = false, metro = false, ended = false, oneShot = false;
   std::map<std::string, int> sel; std::vector<std::shared_ptr<Sample>> smp;
   // live input
-  float inP[NP]; Strip inStrip; bool inMon = false; std::vector<float> recL, recR; size_t recN = 0; std::atomic<bool> recAudio{false}, recArm{false}; double recTick = 0; std::atomic<float> inPeak{0};
+  float inP[NP]; Strip inStrip; Crystal cry; bool cryOn = false, cryKeys = true; bool inMon = false; std::vector<float> recL, recR; size_t recN = 0; std::atomic<bool> recAudio{false}, recArm{false}; double recTick = 0; std::atomic<float> inPeak{0};
   // buses and master
   Delay delay; Reverb reverb; Biquad mLow[2], mHigh[2]; float mEqV[2] = {-9, -9}; Limiter lim; Loudness loud; float glueEnv = 0, duckEnv = 0; SVF pfL, pfR, phL, phR; std::atomic<float> glueGr{0}, outPk[2];
   std::vector<float> pbL, pbR; int pbW = 0; double pbR_ = 0, tapeRate = 1; int stutLen = 0, stutPos = 0, stutStart = 0; bool stutOn = false, halfOn = false, tapeOn = false; float perfMix = 0; int metroLeft = 0; float metroPh = 0, metroHz = 1000;
@@ -70,11 +71,11 @@ struct Engine {
   // the ring: a scene change waiting for the bar line, which track pushes the others down, and the last bar of live playing (for capture)
   int qA = -1, qB = -1, duckT = -1, ring = 0; uint32_t pass = 0; double clock = 0; struct Heard { int t, b, step, pitch; float vel; double at; }; std::vector<Heard> heard; std::atomic<int> heardN{0}; std::vector<std::array<int, 3>> suppress; std::atomic<float> cpu{0};
 
-  explicit Engine(float rate) : sr(rate) { delay.init(sr); reverb.init(sr); lim.init(sr); loud.init(sr); pbL.assign(size_t(sr * 4), 0); pbR = pbL; outPk[0] = 0; outPk[1] = 0; for (auto& x : pk) x = 0; resetProject(); }
+  explicit Engine(float rate) : sr(rate) { cry.init(sr); delay.init(sr); reverb.init(sr); lim.init(sr); loud.init(sr); pbL.assign(size_t(sr * 4), 0); pbR = pbL; outPk[0] = 0; outPk[1] = 0; for (auto& x : pk) x = 0; resetProject(); }
 
   // ---------------------------------------------------------------- the project
   void resetProject() {
-    for (auto& t : trk) t.reset(); nT = 0; bpm = 140; swing = 0; keyRoot = 9; scale = 1; mode = 0; edT = edB = 0; loopA = 0; loopB = 4; loopOn = false; tick = 0; playing = false; title = "UNTITLED"; qA = qB = -1; duckT = -1; ring = 0; heard.clear(); heardN = 0;
+    for (auto& t : trk) t.reset(); nT = 0; bpm = 140; swing = 0; keyRoot = 9; scale = 1; mode = 0; edT = edB = 0; loopA = 0; loopB = 4; loopOn = false; tick = 0; playing = false; title = "UNTITLED"; qA = qB = -1; duckT = -1; ring = 0; heard.clear(); heardN = 0; cryOn = false; cryKeys = true; Crystal::defaults(cry.p); cry.allOff(); cry.sync = cry.keyLock = false; cry.duck = 0;
     const float m[NM] = {0.4f, 0.45f, 0.5f, 0.6f, 0.4f, 0.5f, 0.5f, 0.3f, 0.15f, 0.5f, 0.35f, 0.8f}; for (int i = 0; i < NM; i++) M[i] = i < 12 ? m[i] : 0;
     Track d; std::memcpy(inP, d.P, sizeof inP); inP[SENDB] = 0.15f; pend.clear(); suppress.clear();
   }
@@ -280,6 +281,7 @@ struct Engine {
       if (inMon) { inStrip.process(tl, tr, n, inP, sr, duckEnv, km, false); const float sa = inP[SENDA] * inP[SENDA], sb = inP[SENDB] * inP[SENDB];
         for (int i = 0; i < n; i++) { mL[i] += tl[i]; mR[i] += tr[i]; aL[i] += tl[i] * sa; aR[i] += tr[i] * sa; bL[i] += tl[i] * sb; bR[i] += tr[i] * sb; } }
     }
+    if (cryOn && !offline.load()) { float cl[CH], cr[CH]; cry.bpm = bpm; cry.duckEnv = duckEnv; cry.process(cl, cr, n, inL, inR); for (int i = 0; i < n; i++) { mL[i] += cl[i]; mR[i] += cr[i]; } }
     if (preOn && pre) { const int N = pre->n(); const double rt = pre->rate / sr; for (int i = 0; i < n; i++) { const int i0 = int(prePos); if (i0 >= N - 1) { preOn = false; break; } mL[i] += pre->L[i0] * 0.8f; mR[i] += pre->R[i0] * 0.8f; prePos += rt; } }
     static const float divs[8] = {0.25f, 1 / 3.f, 0.5f, 0.75f, 1, 1.5f, 2, 3};   // in beats
     delay.run(aL, aR, tl, tr, n, sr * 60 / bpm * divs[std::min(7, int(M[M_DTIME] * 7.99f))], M[M_DFB] * 0.92f, M[M_DTONE]); for (int i = 0; i < n; i++) { mL[i] += tl[i]; mR[i] += tr[i]; bL[i] += tl[i] * 0.2f; bR[i] += tr[i] * 0.2f; }
@@ -337,7 +339,7 @@ struct Engine {
       for (auto& p : T.pl) { snprintf(b, sizeof b, "pl add %d %d %d\n", t, p.bar, p.b); o += b; } }
     snprintf(b, sizeof b, "loop %d %d %d\n", int(loopOn), loopA, loopB); o += b;
     o += "m"; for (int i = 0; i < NM; i++) fl(o, M[i]); o += "\npall 16"; for (int i = 0; i < NP; i++) fl(o, inP[i]); o += "\n";
-    snprintf(b, sizeof b, "ref %d\n", refId); o += b; if (ring || duckT >= 0) { snprintf(b, sizeof b, "ring %d\nducksrc %d\n", ring, duckT); o += b; } return o;
+    snprintf(b, sizeof b, "ref %d\n", refId); o += b; if (ring || duckT >= 0) { snprintf(b, sizeof b, "ring %d\nducksrc %d\n", ring, duckT); o += b; } if (cryOn) { for (int i = 0; i < Crystal::COUNT; i++) { snprintf(b, sizeof b, "cry p %d %.4g\n", i, cry.p[i]); o += b; } snprintf(b, sizeof b, "cry keys %d\ncry sync %d\ncry lock %d\ncry duck %.3g\ncry on 1\n", int(cryKeys), int(cry.sync), int(cry.keyLock), cry.duck); o += b; } return o;
   }
   void load(const std::string& text) { allOff(); for (int t = 0; t < nT; t++) trk[t]->silence(); resetProject(); std::istringstream is(text); std::string line; while (std::getline(is, line)) if (!line.empty()) exec(line, true); mode = 0; edT = edB = 0; tick = 0; version++; }
   void mark() { undoS.push_back(dump()); if (undoS.size() > 40) undoS.erase(undoS.begin()); redoS.clear(); }
@@ -355,6 +357,10 @@ struct Engine {
     Block* B = blockAt(t, b); if (!B || bar < 0 || bar > 999) return; Track& T = *trk[t]; const int e = bar + B->bars;
     T.pl.erase(std::remove_if(T.pl.begin(), T.pl.end(), [&](const Place& p) { Block* o = blockAt(t, p.b); const int oe = p.bar + (o ? o->bars : 1); return !(oe <= bar || p.bar >= e); }), T.pl.end());
     T.pl.push_back({bar, b}); std::sort(T.pl.begin(), T.pl.end(), [](const Place& x, const Place& y) { return x.bar < y.bar; }); }
+  // the ring keeps scene n in bars n*8 .. n*8+8; a track's block (1, 2, 4 or 8 bars) is laid end to end to fill them
+  void ringPlace(int t, int sc) { if (t < 0 || t >= nT) return; Track& T = *trk[t]; if (sc < 0 || sc >= int(T.blocks.size())) return; auto& pl = T.pl; pl.erase(std::remove_if(pl.begin(), pl.end(), [&](const Place& p) { return p.bar >= sc * 8 && p.bar < sc * 8 + 8; }), pl.end());
+    int bars = T.blocks[sc].bars; bars = bars >= 8 ? 8 : bars >= 4 ? 4 : bars >= 2 ? 2 : 1; T.blocks[sc].bars = bars; for (int k = 0; k < 8 / bars; k++) pl.push_back({sc * 8 + k * bars, sc}); std::sort(pl.begin(), pl.end(), [](const Place& x, const Place& y) { return x.bar < y.bar; }); }
+  int ringBars(int sc) { int m = 1; for (int t = 0; t < std::min(nT, 8); t++) if (sc >= 0 && sc < int(trk[t]->blocks.size())) m = std::max(m, std::min(8, trk[t]->blocks[sc].bars)); return m; }
   void fixOverlaps(int t) { if (t < 0 || t >= nT) return; auto& pl = trk[t]->pl; std::sort(pl.begin(), pl.end(), [](const Place& x, const Place& y) { return x.bar < y.bar; });
     for (size_t i = 0; i + 1 < pl.size();) { Block* B = blockAt(t, pl[i].b); const int e = pl[i].bar + (B ? B->bars : 1); if (pl[i + 1].bar < e) pl.erase(pl.begin() + i + 1); else i++; } }
   std::string exec(const std::string& line, bool loading = false) {
@@ -367,14 +373,14 @@ struct Engine {
     else if (c == "m") { if (a.size() > 3) for (int i = 0; i < NM && i + 1 < int(a.size()); i++) M[i] = F(i + 1); else if (I(1) >= 0 && I(1) < NM) M[I(1)] = clampf(F(2), 0, 1); }
     else if (c == "perf") { if (I(1) >= 0 && I(1) < 4) perf[I(1)] = F(2); edit = false; }
     // non t pitch vel [1]: a note played by hand. nin: the same from the FM-1's own keys. A fifth word means: just let me hear it, do not remember it for capture
-    else if (c == "non" || c == "nin") { const int t = I(1), pitch = I(2); const float vel = a.size() > 3 ? F(3) : 0.85f; quietIn = c == "nin"; noteOn(t, pitch, vel, -1); quietIn = false;
+    else if (c == "non" || c == "nin") { const int t = I(1), pitch = I(2); const float vel = a.size() > 3 ? F(3) : 0.85f; if (c == "nin" && cryOn && cryKeys) { cry.noteOn(std::max(0, std::min(127, pitch)), vel); edit = false; return ""; } quietIn = c == "nin"; noteOn(t, pitch, vel, -1); quietIn = false;
       if (playing && !(a.size() > 4 && I(4)) && t >= 0 && t < nT && pitch >= 0 && pitch < 128) { double lc = 0; if (Block* HB = playingBlock(t, tick, lc)) { const int steps = HB->len() / TPS; heard.push_back({t, int(HB - trk[t]->blocks.data()), int(std::lround(lc / TPS)) % steps, trk[t]->type == T_DRUM ? (pitch < NPADS ? pitch : ((pitch - 36) % NPADS + NPADS) % NPADS) : pitch, vel, clock}); if (heard.size() > 64) heard.erase(heard.begin()); heardN = int(heard.size()); } }
       double local = 0; Block* B = (recOn && playing && pitch >= 0 && pitch < 128) ? playingBlock(t, tick, local) : nullptr;
       if (B) { const int plen = B->len(), bi = int(B - trk[t]->blocks.data()); int st = int(std::lround(local / TPS)) * TPS; if (st >= plen) st = 0;
         if (trk[t]->type == T_DRUM) { addNoteB(*B, st, TPS, pitch % NPADS, vel); if (st > local) suppress.push_back({t, pitch % NPADS, st}); version++; } else pend.push_back({t, bi, pitch, st, vel}); }
       edit = false; }
     else if (c == "capture") { int k = 0; for (auto& x : heard) if (Block* B = blockAt(x.t, x.b)) { const int s0 = x.step * TPS; auto& ns = B->c.notes; ns.erase(std::remove_if(ns.begin(), ns.end(), [&](const Note& n) { return n.start >= s0 && n.start < s0 + TPS; }), ns.end()); addNoteB(*B, s0, TPS, x.pitch, x.vel); k++; } heard.clear(); heardN = 0; version++; return std::to_string(k); }
-    else if (c == "noff") { const int t = I(1), pitch = I(2); noteOff(t, pitch);
+    else if (c == "noff") { const int t = I(1), pitch = I(2); if (cryOn) cry.noteOff(pitch); noteOff(t, pitch);
       for (size_t i = 0; i < pend.size(); i++) if (pend[i].t == t && pend[i].pitch == pitch) { if (Block* B = blockAt(t, pend[i].b)) { double local = 0; const int plen = B->len(); if (playingBlock(t, tick, local) != B) local = pend[i].start + TPS;
           int len = int(std::lround((local - pend[i].start) / TPS)) * TPS; if (len <= 0) len += plen; len = std::max(TPS, std::min(len, plen));
           addNoteB(*B, pend[i].start, len, pitch, pend[i].vel); if (pend[i].start > local) suppress.push_back({t, pitch, pend[i].start}); version++; } pend.erase(pend.begin() + i); break; }
@@ -386,7 +392,20 @@ struct Engine {
     else if (c == "ed") { const int t = I(1), b = I(2); if (blockAt(t, b)) { if (t != edT || b != edB) { edT = t; edB = b; if (mode == 1) { tick = 0; allOff(); } } } }
     else if (c == "loop") { loopOn = I(1) != 0; if (a.size() > 3) { loopA = std::max(0, std::min(998, I(2))); loopB = std::max(loopA + 1, std::min(999, I(3))); } }
     else if (c == "qloop") { const int qa = std::max(0, std::min(998, I(1))), qb = std::max(qa + 1, std::min(999, I(2))); if (playing && loopOn && mode == 0) { if (qa == loopA && qb == loopB) qA = qB = -1; else { qA = qa; qB = qb; } } else { mode = 0; loopOn = true; loopA = qa; loopB = qb; qA = qB = -1; if (!playing) tick = double(loopA) * BAR; } }
-    else if (c == "ducksrc") duckT = std::max(-1, std::min(MAXT - 1, I(1))); else if (c == "ring") ring = I(1) != 0; else if (c == "tick") return std::to_string(tick);
+    else if (c == "ducksrc") duckT = std::max(-1, std::min(MAXT - 1, I(1))); else if (c == "ring") { const int v = std::max(0, std::min(2, I(1))); if (v == 2 && ring == 1) { for (int t = 0; t < std::min(nT, 8); t++) { Track& T = *trk[t]; T.pl.clear(); for (int sc = 0; sc < std::min<int>(8, T.blocks.size()); sc++) ringPlace(t, sc); } loopA = std::min(7, loopA) * 8; loopB = loopA + ringBars(loopA / 8); qA = qB = -1; } ring = v; }
+    else if (c == "cry") { const std::string w = a.size() > 1 ? a[1] : ""; edit = false;
+      if (w == "on") { cryOn = I(2) != 0; if (!cryOn) cry.allOff(); version++; } else if (w == "p") { const int k = I(2); if (k >= 0 && k < Crystal::COUNT) cry.p[k] = clampf(F(3), 0, 1); }
+      else if (w == "mode") { cry.setMode(I(2) != 0 ? 1 : 0); version++; } else if (w == "clear") { cry.clear(); version++; } else if (w == "keys") { cryKeys = I(2) != 0; if (!cryKeys) cry.allOff(); version++; }
+      else if (w == "load") { const int id = I(2); if (id >= 0 && id < int(smp.size()) && smp[id] && smp[id]->n() > 64) { cry.load(smp[id]->L.data(), smp[id]->R.data(), smp[id]->n(), smp[id]->rate); version++; return "1"; } return "0"; }
+      else if (w == "sync") { cry.sync = I(2) != 0; version++; } else if (w == "lock") { cry.keyLock = I(2) != 0; version++; } else if (w == "duck") cry.duck = clampf(F(2), 0, 1);
+      else if (w == "non") cry.noteOn(std::max(0, std::min(127, I(2))), a.size() > 3 ? F(3) : 0.85f); else if (w == "noff") cry.noteOff(I(2)); else if (w == "def") { Crystal::defaults(cry.p); version++; }
+      else if (w == "view") { std::string o; char b[200]; const double secs = cry.mode == 1 ? cry.liveWin() / cry.sr : cry.bufLen / std::max(1.0, cry.bufRate);
+        snprintf(b, sizeof b, "%d;%.3f;%.4f;%.4f;%.4f;%.4f;%d;%d;%.3f;%.3f;%d|", cry.mode, secs, cry.mode == 1 ? cry.winX0 : (cry.wrapLen > 0 ? cry.winS / cry.wrapLen : 0), cry.mode == 1 ? cry.winFrac : (cry.wrapLen > 0 ? cry.winL / cry.wrapLen : 1), cry.ph, cry.dispTape, cry.activeGrains, cry.activeVoices, cry.inPk, cry.outPk, cry.mode == 1 ? cry.filled : cry.bufLen); o += b; cry.inPk = cry.outPk = 0;
+        float pk[160]; cry.peaks(pk, 160); for (int i = 0; i < 160; i++) { snprintf(b, sizeof b, i ? ",%d" : "%d", int(std::min(99.f, pk[i] * 99))); o += b; } o += "|"; int k = 0;
+        for (auto& g : cry.grains) { if (!g.on || k >= 96) continue; snprintf(b, sizeof b, k ? ",%d,%d,%d" : "%d,%d,%d", int(cry.grainX(g) * 999), int(cry.genv(g, g.age) * 99), int((g.gR - g.gL) * 70 + 50)); o += b; k++; } return o; } }
+    else if (c == "rlen") { const int t = I(1), sc = I(2), want = I(3) >= 8 ? 8 : I(3) >= 4 ? 4 : I(3) >= 2 ? 2 : 1; Block* B = blockAt(t, sc); if (B && sc >= 0 && sc < 8) { while (B->bars < want) { const int len = B->len(); const size_t n0 = B->c.notes.size(); for (size_t i = 0; i < n0; i++) { Note n = B->c.notes[i]; n.start += len; B->c.notes.push_back(n); } B->bars *= 2; }
+        if (B->bars > want) { B->bars = want; const int len = B->len(); B->c.notes.erase(std::remove_if(B->c.notes.begin(), B->c.notes.end(), [&](const Note& n) { return n.start >= len; }), B->c.notes.end()); } for (auto& l : B->c.lanes) l.v.resize(B->bars * 16, -1);
+        ringPlace(t, sc); pend.clear(); if (loopOn && loopA == sc * 8) { loopB = loopA + ringBars(sc); if (qA == loopA) qB = loopB; } } } else if (c == "tick") return std::to_string(tick);
     else if (c == "rec") recOn = I(1) != 0; else if (c == "metro") metro = I(1) != 0; else if (c == "inmon") inMon = I(1) != 0;
     else if (c == "bpm") bpm = clampf(F(1), 40, 240); else if (c == "swing") swing = clampf(F(1), 0, 1); else if (c == "key") { keyRoot = ((I(1) % 12) + 12) % 12; scale = I(2) & 7; }
     else if (c == "title") { if (a.size() > 1) title = a[1]; }
@@ -449,8 +468,8 @@ struct Engine {
 
   // ---------------------------------------------------------------- what the screens read
   std::string state() {
-    std::string o; o.reserve(16384); char b[320]; auto num = [&](float v) { snprintf(b, sizeof b, "%.4g", v); o += b; };
-    snprintf(b, sizeof b, "{\"v\":%d,\"bpm\":%.4g,\"swing\":%.3g,\"key\":%d,\"scale\":%d,\"playing\":%d,\"mode\":%d,\"edT\":%d,\"edB\":%d,\"loopOn\":%d,\"loopA\":%d,\"loopB\":%d,\"bars\":%d,\"rec\":%d,\"metro\":%d,\"inMon\":%d,\"undo\":%d,\"redo\":%d,\"refId\":%d,\"refOn\":%d,\"ring\":%d,\"duckT\":%d,\"q\":%d,\"title\":", version.load(), bpm, swing, keyRoot, scale, int(playing), mode, edT, edB, int(loopOn), loopA, loopB, songBars(), int(recOn), int(metro), int(inMon), int(undoS.size()), int(redoS.size()), refId, int(refOn), ring, duckT, qA); o += b; qs(o, title);
+    std::string o; o.reserve(16384); char b[720]; auto num = [&](float v) { snprintf(b, sizeof b, "%.4g", v); o += b; };
+    snprintf(b, sizeof b, "{\"v\":%d,\"bpm\":%.4g,\"swing\":%.3g,\"key\":%d,\"scale\":%d,\"playing\":%d,\"mode\":%d,\"edT\":%d,\"edB\":%d,\"loopOn\":%d,\"loopA\":%d,\"loopB\":%d,\"bars\":%d,\"rec\":%d,\"metro\":%d,\"inMon\":%d,\"undo\":%d,\"redo\":%d,\"refId\":%d,\"refOn\":%d,\"ring\":%d,\"duckT\":%d,\"q\":%d,\"title\":", version.load(), bpm, swing, keyRoot, scale, int(playing), mode, edT, edB, int(loopOn), loopA, loopB, songBars(), int(recOn), int(metro), int(inMon), int(undoS.size()), int(redoS.size()), refId, int(refOn), ring, duckT, qA); o += b; qs(o, title); snprintf(b, sizeof b, ",\"cry\":{\"on\":%d,\"mode\":%d,\"keys\":%d,\"sync\":%d,\"lock\":%d,\"duck\":%.3g,\"secs\":%.3f,\"p\":[", int(cryOn), cry.mode, int(cryKeys), int(cry.sync), int(cry.keyLock), cry.duck, cry.mode == 1 ? cry.liveWin() / cry.sr : cry.bufLen / std::max(1.0, cry.bufRate)); o += b; for (int i = 0; i < Crystal::COUNT; i++) { if (i) o += ','; num(cry.p[i]); } o += "]}";
     o += ",\"sel\":{"; { bool f = true; for (auto& kv : sel) { if (!f) o += ','; f = false; qs(o, kv.first); snprintf(b, sizeof b, ":%d", kv.second); o += b; } } o += "},\"M\":["; for (int i = 0; i < NM; i++) { if (i) o += ','; num(M[i]); } o += "],\"inP\":["; for (int i = 0; i < NP; i++) { if (i) o += ','; num(inP[i]); }
     o += "],\"tracks\":[";
     for (int t = 0; t < nT; t++) { Track& T = *trk[t]; if (t) o += ','; snprintf(b, sizeof b, "{\"type\":%d,\"eng\":%d,\"smp\":%d,\"ch\":%d,\"mute\":%d,\"solo\":%d,\"name\":", T.type, T.eng, T.smp, T.midiCh, int(T.mute), int(T.solo)); o += b; qs(o, T.name);
@@ -486,7 +505,11 @@ struct Engine {
     delay.clear(); reverb.clear(); loud.reset(); lim.init(sr); std::fill(pbL.begin(), pbL.end(), 0.f); std::fill(pbR.begin(), pbR.end(), 0.f); recOn = false; metro = false; inMon = false;
     mode = what == 1 ? 1 : 0; loopOn = false; oneShot = what == 1; tick = 0; ended = false; playing = true;
     float l[CH], r[CH]; const size_t maxN = size_t(sr * 60 * 12); int tail = what == 1 ? 0 : int(sr * 2.5f); L.clear(); R.clear();
-    while (L.size() < maxN) { chunk(l, r, CH, nullptr, nullptr); L.insert(L.end(), l, l + CH); R.insert(R.end(), r, r + CH); if (ended) { if (tail <= 0) break; tail -= CH; } }
+    // a ring is rendered scene by scene: each scene that has anything in it, once through, in order
+    auto ringFilled = [&](int sc) { for (int t = 0; t < std::min(nT, 8); t++) if (sc < int(trk[t]->blocks.size()) && !trk[t]->blocks[sc].c.notes.empty()) return true; return false; };
+    const bool rr = ring == 2 && what != 1; if (rr) { int f = 0; while (f < 8 && !ringFilled(f)) f++; if (f >= 8) { playing = false; ended = true; } else tick = double(f) * 8 * BAR; }
+    while (L.size() < maxN) { if (rr && playing) { const int sc = int(tick / BAR) / 8; if (tick >= double(sc * 8 + ringBars(sc)) * BAR) { int f = sc + 1; while (f < 8 && !ringFilled(f)) f++; if (f >= 8) { playing = false; ended = true; } else tick = double(f) * 8 * BAR; } }
+      chunk(l, r, CH, nullptr, nullptr); L.insert(L.end(), l, l + CH); R.insert(R.end(), r, r + CH); if (ended) { if (tail <= 0) break; tail -= CH; } }
     if (what == 1) { Block* B = blockAt(edT, edB); const size_t want = size_t((B ? B->len() : BAR) * tickSamples()); if (L.size() > want) { L.resize(want); R.resize(want); } }
     playing = wp; mode = md; loopOn = wl; recOn = wr; metro = wmet; oneShot = false; tick = tk; inMon = wasMon; ended = false; allOff(); for (int t = 0; t < nT; t++) { trk[t]->silence(); trk[t]->solo = solo[t]; trk[t]->mute = mute[t]; } delay.clear(); reverb.clear();
     return !L.empty();

@@ -26,7 +26,7 @@ function build() {
   home = A('inset:0;display:none'); app.append(main, home); rgBotBuild(app);
 }
 function render() {
-  if (!S.st) return; const isHome = sel('home', 1) === 1, ring = !isHome && rOn(), heart = !isHome && !ring && hsOn(), mode = isHome ? 'home' : ring ? 'ring' : heart ? 'heart' : 'main';
+  if (!S.st) return; const isHome = sel('home', 1) === 1, heart = !isHome && hsOn(), ring = !isHome && !heart && rOn(), mode = isHome ? 'home' : ring ? 'ring' : heart ? 'heart' : 'main';
   if (mode !== wasHome) { wasHome = mode; home.style.display = isHome ? 'block' : 'none'; main.style.display = mode === 'main' ? 'block' : 'none'; hsBottomShow(document.getElementById('app'), heart); rgShow(ring); setPlates(1240, 1080, isHome ? HOMEPLATES : ring ? '' : heart ? HSBPLATES() : MAINPLATES); document.getElementById('dim').style.cssText = isHome ? 'inset:0' : 'left:0;right:0;top:5.8rem;bottom:6rem'; curKey = ''; if (isHome) homeView(); }
   if (isHome) { setBg('niche', 0.45); return; }
   if (ring) { document.getElementById('dim').style.cssText = 'display:none'; rgBotDraw(); return; }
@@ -40,8 +40,8 @@ function render() {
   if (key !== curKey) { curKey = key; body.innerHTML = ''; cur = [soundTab, fxTab, mixTab, inputTab, masterTab, playTab, ctxTab][tab](); body.append(cur.el); }
   setBg(TBG[tab], 0.55); cur.update();
 }
-function onMeters() { const m = S.m; hsPoll(() => { if (hsOn()) hsBottomRender(); }); if (sel('home', 1) === 1) { pulseBg(0.35, false); return; } if (rOn()) return rgBotMeters(); if (hsOn()) return; hd.m.set(meterFrac(m.trk[tIdx()] || 0)); hd.cpu.textContent = 'CPU ' + Math.round(m.cpu) + '%'; pulseBg(Math.min(1, Math.max(m.pkL, m.pkR) * 1.3), false); if (cur && cur.fast) cur.fast(m); }
-function onAct(name) { if (!S.st || sel('home', 1) === 1) return; if (rOn()) return rgBotAct(name); if (hsOn()) return; const rg = clamp(sel('rung', 0), 0, 3);
+function onMeters() { const m = S.m; hsPoll(() => { if (hsOn()) hsBottomRender(); }); if (sel('home', 1) === 1) { pulseBg(0.35, false); return; } if (hsOn()) return; if (rOn()) return rgBotMeters(); hd.m.set(meterFrac(m.trk[tIdx()] || 0)); hd.cpu.textContent = 'CPU ' + Math.round(m.cpu) + '%'; pulseBg(Math.min(1, Math.max(m.pkL, m.pkR) * 1.3), false); if (cur && cur.fast) cur.fast(m); }
+function onAct(name) { if (!S.st || sel('home', 1) === 1) return; if (hsOn()) return; if (rOn()) return rgBotAct(name); const rg = clamp(sel('rung', 0), 0, 3);
   if (name === 'VIEW') { const pg = PAGES[rg], i = pg.indexOf(sel('tab', 0)); return setSel('tab', pg[(i + 1) % pg.length]); }   // SELECT turns the page
   if (rg === 3) dialAct(name); }
 // on the SOUND rung the d-pad works the dials: left and right pick one, up and down turn it, B puts it back
@@ -205,7 +205,7 @@ function inputTab() {
 
 // ---------------------------------------------------------------- MASTER
 function masterTab() {
-  const chips = h('div', { style: 'display:grid;grid-template-columns:repeat(4,1fr);gap:.4rem' }), big = h('div', { class: 'mich', style: 'font-size:2.5rem;line-height:3.2rem;color:#fff;width:10.5rem;text-align:right;text-shadow:.12rem .12rem 0 #0a0420' }), integ = h('b', { style: 'color:#fff;font-size:.9rem' }), tgt = lab('', 'hi'), cv = h('canvas', { style: 'width:100%;height:2.6rem;display:block' }), gr = leds('', 'flex:1'), refB = btn('A/B REFERENCE', () => { if (S.st.refId < 0) return toast('LOAD A REFERENCE SONG IN FILES ON THE TOP SCREEN'); C(`ref ${S.st.refId} ${S.st.refOn ? 0 : 1}`); sync(); });
+  const chips = h('div', { style: 'display:grid;grid-template-columns:repeat(4,1fr);gap:.4rem' }), big = h('div', { class: 'mich', style: 'font-size:2.1rem;line-height:3.4rem;color:#fff;width:10.5rem;text-align:right;text-shadow:.12rem .12rem 0 #0a0420' }), integ = h('b', { style: 'color:#fff;font-size:.9rem' }), tgt = lab('', 'hi'), cv = h('canvas', { style: 'width:100%;height:2.6rem;display:block' }), gr = leds('', 'flex:1'), refB = btn('A/B REFERENCE', () => { if (S.st.refId < 0) return toast('LOAD A REFERENCE SONG IN FILES ON THE TOP SCREEN'); C(`ref ${S.st.refId} ${S.st.refOn ? 0 : 1}`); sync(); });
   const mknob = ([i, label, steps]) => knob({ label, steps, focus: `m ${i}`, get: () => S.st.M[i], set: (v) => { S.st.M[i] = v; C(`m ${i} ${v.toFixed(4)}`); } }), names = () => S.st.tracks.map(T => T.type === 3 ? '' : T.name).join('|');
   D.MASTERS.forEach(p => chips.append(btn(p.name, () => { edit(Object.entries(p.m).map(([k, v]) => `m ${k} ${v}`)); V.mp = p.name; V.target = p.target; C('lufs'); render(); }, '', 'padding:0')));
   const el = h('div', { class: 'abs col', style: 'inset:0;gap:.6rem' }, chips,

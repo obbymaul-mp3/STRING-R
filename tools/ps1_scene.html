@@ -1,0 +1,265 @@
+<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#000;overflow:hidden}canvas{display:block;image-rendering:pixelated;image-rendering:crisp-edges}</style></head><body><canvas id="c"></canvas>
+<script>
+// A small fixed-function-style renderer in the manner of a 32-bit console: few polygons, tiny unfiltered textures, light worked out per corner,
+// corners snapped to the pixel grid, thick coloured fog, ordered dither down to 15-bit colour. Drawn small and scaled up without smoothing.
+const q = new URLSearchParams(location.search), SCENE = q.get('scene') || 'shrine', RW = +(q.get('w') || 640), RH = +(q.get('h') || 360), SC = +(q.get('s') || 3);
+const cv = document.getElementById('c'); cv.width = RW; cv.height = RH; cv.style.width = RW * SC + 'px'; cv.style.height = RH * SC + 'px';
+const gl = cv.getContext('webgl', { antialias: false, preserveDrawingBuffer: true });
+let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, rr = (a, b) => a + (b - a) * rnd();
+// ---- textures, painted pixel by pixel
+function tex(n, fn) { const c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d'), im = g.createImageData(n, n); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const [r, gg, b] = fn(x, y, n); const i = (y * n + x) * 4; im.data[i] = r; im.data[i + 1] = gg; im.data[i + 2] = b; im.data[i + 3] = 255; } g.putImageData(im, 0, 0);
+  const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT); return t; }
+const hsh = (x, y) => { let h = (x * 374761393 + y * 668265263) | 0; h = (h ^ (h >> 13)) * 1274126177 | 0; return ((h ^ (h >> 16)) >>> 0) / 4294967295; };
+const mix3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t], mul = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
+const T = {
+  white: tex(4, () => [255, 255, 255]),
+  brick: tex(32, (x, y) => { const row = y >> 3, off = (row & 1) * 8, bx = ((x + off) & 31) >> 4, m = (y & 7) === 0 || ((x + off) & 15) === 0; const v = 0.62 + 0.3 * hsh(bx + row * 7, row) + 0.12 * (hsh(x, y) - 0.5); return m ? [38, 34, 52] : mul([150, 146, 170], v); }),
+  block: tex(32, (x, y) => { const m = (y & 15) === 0 || ((x + ((y >> 4) & 1) * 16) & 31) === 0; const v = 0.7 + 0.22 * hsh(x >> 2, y >> 2) + 0.14 * (hsh(x, y) - 0.5); return m ? [44, 40, 60] : mul([168, 160, 180], v); }),
+  cobble: tex(32, (x, y) => { const cx = (x >> 3) + ((y >> 3) & 1) * 0.5, gx = Math.floor(cx), fx = ((x + ((y >> 3) & 1) * 4) & 7), fy = y & 7, e = fx === 0 || fy === 0; const v = 0.55 + 0.4 * hsh(gx * 3, y >> 3) + 0.1 * (hsh(x, y) - 0.5); return e ? [30, 28, 44] : mul([128, 124, 150], v); }),
+  tile: tex(32, (x, y) => { const c = ((x >> 4) + (y >> 4)) & 1, e = (x & 15) === 0 || (y & 15) === 0, v = 0.85 + 0.2 * (hsh(x, y) - 0.5); return e ? [20, 16, 34] : mul(c ? [96, 70, 132] : [196, 186, 214], v); }),
+  grass: tex(32, (x, y) => { const v = 0.6 + 0.5 * hsh(x, y) + 0.2 * hsh(x >> 2, y >> 2); return mul([52, 104, 78], v); }),
+  sand: tex(32, (x, y) => mul([150, 132, 128], 0.75 + 0.3 * hsh(x, y))),
+  wood: tex(32, (x, y) => { const e = (x & 7) === 0; const v = 0.7 + 0.25 * hsh(x >> 3, 1) + 0.15 * (hsh(x, y >> 2) - 0.5); return e ? [34, 20, 22] : mul([126, 82, 56], v); }),
+  gold: tex(16, (x, y) => mul([236, 190, 92], 0.7 + 0.35 * hsh(x >> 1, y >> 1) + (y % 5 === 0 ? -0.18 : 0))),
+  iron: tex(16, (x, y) => mul([150, 156, 186], 0.7 + 0.3 * hsh(x, y >> 2))),
+  cloth: tex(32, (x, y) => { const d = Math.abs(x - 15.5) + Math.abs((y % 32) - 12), ring = d > 6 && d < 9, edge = x < 2 || x > 29; return ring || edge ? [236, 196, 96] : mul([118, 40, 150], 0.8 + 0.25 * hsh(x, y >> 1)); }),
+  carpet: tex(32, (x, y) => { const edge = x < 4 || x > 27, dia = (Math.abs((x & 15) - 7.5) + Math.abs((y & 15) - 7.5)) < 3; return edge ? [222, 178, 84] : dia ? [236, 120, 190] : mul([132, 28, 96], 0.85 + 0.2 * hsh(x, y)); }),
+  glass: tex(32, (x, y) => { const cx = x - 15.5, cy = y - 15.5, r = Math.hypot(cx, cy), a = Math.atan2(cy, cx), seg = Math.floor((a + Math.PI) / (Math.PI / 6)), ring = Math.floor(r / 4), lead = Math.abs(r % 4) < 0.8 || Math.abs(((a + Math.PI) % (Math.PI / 6)) * r) < 0.7; const pal = [[255, 96, 200], [120, 110, 255], [90, 220, 255], [255, 210, 90], [190, 90, 255], [255, 130, 110]]; return r > 15.5 ? [26, 22, 40] : lead ? [20, 16, 30] : pal[(seg + ring * 2) % 6]; }),
+  water: tex(32, (x, y) => mul([40, 60, 150], 0.6 + 0.5 * hsh(x >> 1, y) + ((y + (x >> 2)) % 7 === 0 ? 0.35 : 0))),
+  moon: tex(32, (x, y) => { const r = Math.hypot(x - 15.5, y - 15.5), cr = Math.hypot(x - 10, y - 12) < 4 || Math.hypot(x - 20, y - 20) < 3 || Math.hypot(x - 21, y - 9) < 2; return mul([236, 226, 255], (cr ? 0.78 : 0.95) + 0.08 * hsh(x, y)); }),
+  bark: tex(16, (x, y) => mul([70, 52, 60], 0.7 + 0.4 * hsh(x, y >> 2))),
+  leaf: tex(16, (x, y) => mul([36, 84, 74], 0.6 + 0.6 * hsh(x, y))),
+  parch: tex(32, (x, y) => mul([214, 190, 150], 0.82 + 0.2 * hsh(x >> 1, y >> 1))),
+};
+// ---- geometry: everything is a list of triangles per texture, lit at build time
+const B = {}; const L = { amb: [0.2, 0.2, 0.3], dir: [0.3, 0.8, 0.5], dirc: [0.5, 0.5, 0.8], pts: [] }; let CAM = [0, 2, 10];
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], nrm = (a) => { const l = Math.hypot(...a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; };
+let GR = null, SMOOTH = false, STARS = SCENE === 'shrine', MOON = SCENE === 'shrine' ? [0.52, 0.56, 0.2] : null, PROJ = {};
+function light(p, n, tint, emis) { if (emis) return mul(tint, emis); if (GR) { const k = Math.max(0, Math.min(1, (p[1] - GR.y0) / (GR.y1 - GR.y0))); tint = [tint[0] * (GR.lo[0] + (GR.hi[0] - GR.lo[0]) * k), tint[1] * (GR.lo[1] + (GR.hi[1] - GR.lo[1]) * k), tint[2] * (GR.lo[2] + (GR.hi[2] - GR.lo[2]) * k)]; } if (dot(n, sub(CAM, p)) < 0) n = mul(n, -1); let c = [...L.amb]; const d = Math.max(0, dot(n, nrm(L.dir))); c = [c[0] + L.dirc[0] * d, c[1] + L.dirc[1] * d, c[2] + L.dirc[2] * d];
+  for (const [lp, lc, rad] of L.pts) { const v = sub(lp, p), dist = Math.hypot(...v), k = Math.max(0, 1 - dist / rad); if (k <= 0) continue; const w = k * k * (0.35 + 0.65 * Math.max(0, dot(n, nrm(v)))); c = [c[0] + lc[0] * w, c[1] + lc[1] * w, c[2] + lc[2] * w]; }
+  return [c[0] * tint[0], c[1] * tint[1], c[2] * tint[2]]; }
+function tri(t, p, uv, tint = [1, 1, 1], emis = 0, n = null) { const b = B[t] || (B[t] = []); const fn = (n && !n[0].length) ? n : nrm(cross(sub(p[1], p[0]), sub(p[2], p[0]))); for (let i = 0; i < 3; i++) { const c = light(p[i], n && n.length === 3 && n[0].length ? n[i] : fn, tint, emis); b.push(p[i][0], p[i][1], p[i][2], uv[i][0], uv[i][1], c[0], c[1], c[2]); } }
+function quad(t, a, b, c, d, us = 1, vs = 1, tint, emis, ns) { tri(t, [a, b, c], [[0, vs], [us, vs], [us, 0]], tint, emis, ns && [ns[0], ns[1], ns[2]]); tri(t, [a, c, d], [[0, vs], [us, 0], [0, 0]], tint, emis, ns && [ns[0], ns[2], ns[3]]); }
+function box(t, x, y, z, w, h, d, s = 1, tint, emis, top) { const x0 = x - w / 2, x1 = x + w / 2, y0 = y, y1 = y + h, z0 = z - d / 2, z1 = z + d / 2;
+  quad(t, [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], w * s, h * s, tint, emis); quad(t, [x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], w * s, h * s, tint, emis);
+  quad(t, [x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], d * s, h * s, tint, emis); quad(t, [x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], d * s, h * s, tint, emis);
+  quad(top || t, [x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], w * s, d * s, tint, emis); }
+function prism(t, x, y, z, r0, r1, h, n = 6, s = 1, tint, emis, cap = true) { for (let i = 0; i < n; i++) { const a = i / n * 6.2832, b = (i + 1) / n * 6.2832, p = (r, an, yy) => [x + Math.cos(an) * r, yy, z + Math.sin(an) * r];
+    const nn = (an) => nrm([Math.cos(an), (r0 - r1) / (h || 1), Math.sin(an)]); quad(t, p(r0, b, y), p(r0, a, y), p(r1, a, y + h), p(r1, b, y + h), s, h * s * 0.5, tint, emis, SMOOTH ? [nn(b), nn(a), nn(a), nn(b)] : null); if (cap && r1 > 0.01) tri(t, [[x, y + h, z], p(r1, a, y + h), p(r1, b, y + h)], [[.5, .5], [0, 0], [1, 0]], tint, emis); } }
+function column(x, z, h, r = 0.42, t = 'block') { box('block', x, 0, z, r * 3, 0.35, r * 3, 1); prism(t, x, 0.35, z, r, r * 0.86, h - 0.7, 8, 2); box('block', x, h - 0.35, z, r * 2.8, 0.35, r * 2.8, 1); }
+function flame(x, y, z, s = 1) { for (const [k, c] of [[1, [1, 0.45, 0.1]], [0.6, [1, 0.8, 0.25]], [0.3, [1, 1, 0.8]]]) { const w = 0.28 * s * k, h = 0.8 * s * k; for (const a of [0, 1.57]) { const dx = Math.cos(a) * w, dz = Math.sin(a) * w; tri('white', [[x - dx, y, z - dz], [x + dx, y, z + dz], [x, y + h, z]], [[0, 0], [1, 0], [.5, 1]], c, 1.6); tri('white', [[x - dx, y, z - dz], [x + dx, y, z + dz], [x, y - h * 0.25, z]], [[0, 0], [1, 0], [.5, 1]], c, 1.6); } } }
+function brazier(x, z, y = 0) { prism('iron', x, y, z, 0.12, 0.1, 1.3, 5); prism('iron', x, y + 1.3, z, 0.18, 0.42, 0.3, 6, 1, [1, 1, 1], 0, false); flame(x, y + 1.6, z, 1.1); }
+function heart(x, y, z, s, depth = 0.35, col = [1, 0.25, 0.6], em = 1.5) { const o = []; for (let i = 0; i < 16; i++) { const t = i / 16 * 6.2832; o.push([16 * Math.pow(Math.sin(t), 3) / 17, (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) / 17]); }
+  for (let i = 0; i < 16; i++) { const a = o[i], b = o[(i + 1) % 16], k = (i % 2 ? 1 : 0.72), P = (p, zz) => [x + p[0] * s, y + p[1] * s, z + zz];
+    tri('white', [P([0, 0.1], depth * s), P(a, 0), P(b, 0)], [[0, 0], [1, 0], [0, 1]], mul(col, k), em); tri('white', [P([0, 0.1], -depth * s), P(b, 0), P(a, 0)], [[0, 0], [1, 0], [0, 1]], mul(col, k * 0.7), em); } }
+function sword(x, y, z, s = 1) { const bl = (y0, y1, w0, w1, c) => { quad('iron', [x - w0, y0, z + 0.03 * s], [x + w0, y0, z + 0.03 * s], [x + w1, y1, z + 0.03 * s], [x - w1, y1, z + 0.03 * s], 1, 3, c, 0.85); quad('iron', [x + w0, y0, z - 0.03 * s], [x - w0, y0, z - 0.03 * s], [x - w1, y1, z - 0.03 * s], [x + w1, y1, z - 0.03 * s], 1, 3, c); };
+  bl(y, y + 2.3 * s, 0.13 * s, 0.17 * s, [1.25, 1.3, 1.6]); quad('white', [x - 0.03 * s, y, z + 0.04 * s], [x + 0.03 * s, y, z + 0.04 * s], [x + 0.03 * s, y + 2.25 * s, z + 0.04 * s], [x - 0.03 * s, y + 2.25 * s, z + 0.04 * s], 1, 1, [0.9, 0.95, 1.2], 1); box('gold', x, y + 2.3 * s, z, 1.0 * s, 0.14 * s, 0.16 * s, 2); for (const d of [-1, 1]) prism('gold', x + d * 0.5 * s, y + 2.22 * s, z, 0.09 * s, 0.09 * s, 0.3 * s, 5); prism('wood', x, y + 2.44 * s, z, 0.06 * s, 0.06 * s, 0.55 * s, 5, 3); prism('gold', x, y + 2.99 * s, z, 0.13 * s, 0.02, 0.2 * s, 6); heart(x, y + 2.42 * s, z + 0.11 * s, 0.17 * s, 0.4); }
+function tree(x, z, h = 3) { prism('bark', x, 0, z, 0.18, 0.1, h * 0.5, 5, 2); for (let i = 0; i < 3; i++) prism('leaf', x, h * 0.35 + i * h * 0.22, z, 1.1 - i * 0.3, 0.0, h * 0.42, 6, 2); }
+function tower(x, y, z, w, h, t = 'brick', lit = true) { box(t, x, y, z, w, h, w, 0.5, [0.75, 0.75, 0.95]); for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, -1], [0, 1], [-1, 0], [1, 0]]) box(t, x + dx * w * 0.4, y + h, z + dz * w * 0.4, w * 0.2, w * 0.22, w * 0.2, 0.5, [0.7, 0.7, 0.9]); if (lit) for (let k = 0; k < 3; k++) box('white', x + rr(-0.25, 0.25) * w, y + h * rr(0.3, 0.85), z + w / 2 + 0.02, w * 0.1, w * 0.18, 0.02, 1, [1, 0.8, 0.4], 2); }
+function spire(x, y, z, w, h) { tower(x, y, z, w, h); prism('cloth', x, y + h + w * 0.22, z, w * 0.62, 0, w * 1.5, 6, 2, [0.75, 0.7, 1]); }
+const SKY = []; function sky(top, mid, bot) { SKY.push(top, mid, bot); }
+// ---- the three scenes
+let EYE, LOOK, FOG, FOGD, FOV = 0.9;
+if (SCENE === 'shrine') {
+  EYE = [0.6, 2.5, 12.5]; LOOK = [0, 3.7, 0]; CAM = EYE; FOG = [0.16, 0.1, 0.34]; FOGD = [12, 70]; sky([0.02, 0.02, 0.1], [0.2, 0.1, 0.42], [0.78, 0.36, 0.62]);
+  L.amb = [0.2, 0.18, 0.36]; L.dir = [0.5, 0.75, 0.35]; L.dirc = [0.42, 0.44, 0.78]; L.pts = [[[-3.3, 2.4, 2.6], [1.5, 0.75, 0.3], 9], [[3.3, 2.4, 2.6], [1.5, 0.75, 0.3], 9], [[0, 5.2, 0.5], [1.5, 0.3, 0.9], 6.5]];
+  // sea, shore, island
+  for (let i = -8; i < 8; i++) for (let j = -10; j < 3; j++) quad('water', [i * 12, -0.35, j * 12 + 12], [i * 12 + 12, -0.35, j * 12 + 12], [i * 12 + 12, -0.35, j * 12], [i * 12, -0.35, j * 12], 6, 6, [0.8, 0.8, 1.3]);
+  prism('sand', 0, -0.6, 2, 15, 13, 0.55, 12, 4); prism('grass', 0, -0.1, 1, 12, 10.5, 0.3, 12, 6); prism('cobble', 0, 0.18, 0.5, 5.6, 5.4, 0.25, 10, 6);
+  for (let i = 0; i < 4; i++) prism('block', 0, 0.43 + i * 0.3, 0, 4.4 - i * 0.62, 4.4 - i * 0.62, 0.3, 10, 4);
+  prism('block', 0, 1.63, 0, 1.0, 0.85, 0.75, 6, 2); sword(0, 2.0, 0, 1.55);
+  // the arch behind
+  for (const d of [-1, 1]) { column(d * 2.5, -1.6, 5.4, 0.46); box('brick', d * 2.5, 5.4, -1.6, 1.2, 1.0, 1.0, 1); }
+  for (let i = 0; i < 7; i++) { const a = Math.PI * (i + 0.5) / 7, x = Math.cos(a) * 2.5, y = 6.4 + Math.sin(a) * 1.7; box('block', x, y - 0.3, -1.6, 0.92, 0.62, 0.9, 1); } box('block', 0, 8.1, -1.6, 0.7, 0.9, 1.0, 1); prism('gold', 0, 9.0, -1.6, 0.16, 0.0, 0.7, 4);
+  brazier(-3.3, 2.6, 0.43); brazier(3.3, 2.6, 0.43);
+  // broken columns, trees, stones
+  for (const [x, z, h] of [[-5.6, 0.5, 3.2], [5.8, 0.2, 2.2], [-6.6, -3.5, 4.6], [6.9, -3.6, 5.2], [-4.2, -5, 1.4], [4.4, -5.4, 3.4]]) { column(x, z, h, 0.4); }
+  for (const [x, z, h] of [[-9, -2, 4.2], [-10.5, 1.5, 3.4], [9.2, -1.5, 4.6], [10.6, 2, 3.2], [-8, -6, 5], [8.3, -6.5, 4.4], [-11.5, -4, 3.8], [11.8, -5, 4.2]]) tree(x, z, h);
+  for (let i = 0; i < 14; i++) { const a = rnd() * 6.28, r = rr(6.5, 11); prism('block', Math.cos(a) * r, 0.1, Math.sin(a) * r * 0.8, rr(0.25, 0.6), rr(0.1, 0.3), rr(0.3, 0.7), 5, 2); }
+  // the far castle on its rock
+  prism('block', -27, -1, -50, 13, 7, 9, 7, 3, [0.5, 0.45, 0.8]); tower(-27, 8, -50, 7, 6); spire(-31, 8, -48, 2.6, 11); spire(-23, 8, -48, 2.6, 9); spire(-27, 14, -50, 3, 9); spire(-34, 6, -51, 2, 8);
+  prism('block', 26, -1, -60, 9, 3, 12, 6, 3, [0.4, 0.36, 0.7]); prism('block', 40, -1, -75, 14, 4, 20, 6, 3, [0.32, 0.3, 0.6]); prism('block', -42, -1, -70, 16, 5, 16, 6, 3, [0.32, 0.3, 0.6]);
+}
+if (SCENE === 'hall') {
+  EYE = [0, 2.6, 15]; LOOK = [0, 4.6, -6]; CAM = EYE; FOG = [0.1, 0.05, 0.2]; FOGD = [16, 58]; sky([0.03, 0.02, 0.08], [0.06, 0.03, 0.12], [0.1, 0.05, 0.16]); FOV = 0.95;
+  L.amb = [0.16, 0.13, 0.26]; L.dir = [0.1, 0.9, 0.6]; L.dirc = [0.2, 0.18, 0.36]; L.pts = [[[0, 9, -15], [1.2, 0.5, 1.5], 20], [[0, 3, -11], [1.5, 0.4, 0.9], 9], [[0, 6, -15], [1.4, 1.0, 0.6], 8]];
+  for (let k = 0; k < 4; k++) for (const d of [-1, 1]) L.pts.push([[d * 4.2, 3.4, 9 - k * 6.5], [1.5, 0.8, 0.35], 6.5]);
+  for (let i = -5; i < 5; i++) for (let j = -7; j < 5; j++) quad('tile', [i * 4, 0, j * 4 + 4], [i * 4 + 4, 0, j * 4 + 4], [i * 4 + 4, 0, j * 4], [i * 4, 0, j * 4], 2, 2);
+  quad('carpet', [-1.5, 0.03, 16], [1.5, 0.03, 16], [1.5, 0.03, -10], [-1.5, 0.03, -10], 1, 9);
+  for (const d of [-1, 1]) { box('brick', d * 10, 0, -4, 0.8, 16, 44, 0.5); for (let k = 0; k < 5; k++) { const z = 12 - k * 6.5; column(d * 5, z, 9, 0.6); box('block', d * 7.5, 9, z, 5.8, 1.0, 1.2, 0.5); brazier(d * 4.2, z + 0.9, 0);
+      quad('cloth', [d * 9.55, 4.5, z - 2.2], [d * 9.55, 4.5, z - 3.6], [d * 9.55, 9.5, z - 3.6], [d * 9.55, 9.5, z - 2.2], 1, 3, [1, 0.9, 1.2]);
+      if (k < 4) for (let i = 0; i < 5; i++) { const a = Math.PI * (i + 0.5) / 5; box('block', d * 5, 9.6 + Math.sin(a) * 2.2, z - 3.25 + Math.cos(a) * 2.9, 0.9, 0.6, 1.3, 1); } } }
+  for (let k = 0; k < 5; k++) { const z = 12 - k * 6.5; for (let i = 0; i < 7; i++) { const a = Math.PI * (i + 0.5) / 7; box('block', Math.cos(a) * 5, 9.8 + Math.sin(a) * 3.6, z, 1.6, 0.7, 1.0, 1); } }
+  // the end wall, the rose window, the organ
+  box('brick', 0, 0, -19, 21, 18, 1, 0.5); const gx = 0, gy = 11.2, gz = -18.4, gr = 3.3; for (let i = 0; i < 12; i++) { const a = i / 12 * 6.2832, b = (i + 1) / 12 * 6.2832, uv = (an) => [0.5 + Math.cos(an) * 0.5, 0.5 - Math.sin(an) * 0.5]; tri('glass', [[gx, gy, gz], [gx + Math.cos(a) * gr, gy + Math.sin(a) * gr, gz], [gx + Math.cos(b) * gr, gy + Math.sin(b) * gr, gz]], [[0.5, 0.5], uv(a), uv(b)], [1, 1, 1], 1.5); box('block', gx + Math.cos(a) * (gr + 0.35), gy + Math.sin(a) * (gr + 0.35) - 0.3, gz, 1.3, 0.6, 0.5, 1); }
+  box('wood', 0, 0, -17.2, 9.5, 2.6, 2.2, 1); box('wood', 0, 2.6, -16.6, 3.4, 0.25, 1.2, 1); box('parch', 0, 2.86, -16.5, 2.6, 0.06, 0.5, 1, [1.2, 1.2, 1.2]);
+  for (let i = 0; i < 23; i++) { const x = (i - 11) * 0.4, h = 3.0 + 4.6 * Math.pow(Math.abs(i - 11) / 11, 1.5) + (i % 2) * 0.3; prism('gold', x, 2.6, -17.6, 0.15, 0.15, h, 6, 1, [1.9, 1.7, 1.3]); prism('gold', x, 2.6 + h, -17.6, 0.15, 0.0, 0.3, 6); }
+  for (const d of [-1, 1]) { box('wood', d * 4.95, 2.6, -17.4, 0.4, 8.6, 1.4, 1); prism('gold', d * 4.95, 11.2, -17.4, 0.3, 0, 0.9, 4); }
+  // the relic on its plinth
+  for (let i = 0; i < 3; i++) prism('block', 0, i * 0.3, -9.5, 2.4 - i * 0.5, 2.4 - i * 0.5, 0.3, 8, 3); prism('block', 0, 0.9, -9.5, 0.55, 0.45, 1.3, 6, 2); heart(0, 3.45, -9.5, 1.0, 0.4, [1, 0.25, 0.6], 1.7); prism('gold', 0, 2.2, -9.5, 0.5, 0.12, 0.25, 6); prism('gold', 0, 2.42, -9.5, 0.08, 0.05, 0.3, 5);
+  for (const d of [-1, 1]) { prism('gold', d * 1.5, 0.9, -9.3, 0.06, 0.06, 1.0, 5); flame(d * 1.5, 2.0, -9.3, 0.45); }
+}
+if (SCENE === 'menu') {
+  EYE = [0, 2.3, 7.5]; LOOK = [0, 2.5, 0]; CAM = EYE; FOG = [0.08, 0.05, 0.18]; FOGD = [7, 30]; sky([0.02, 0.02, 0.07], [0.05, 0.03, 0.12], [0.08, 0.05, 0.16]); FOV = 1.0;
+  L.amb = [0.15, 0.13, 0.27]; L.dir = [0.2, 0.9, 0.5]; L.dirc = [0.22, 0.2, 0.4]; L.pts = [[[-2.6, 3.2, 1.6], [1.5, 0.8, 0.35], 7], [[2.6, 3.2, 1.6], [1.5, 0.8, 0.35], 7], [[0, 3.6, 0.6], [1.4, 0.3, 0.85], 5]];
+  for (let i = -3; i < 3; i++) for (let j = -2; j < 3; j++) quad('cobble', [i * 4, 0, j * 4 + 4], [i * 4 + 4, 0, j * 4 + 4], [i * 4 + 4, 0, j * 4], [i * 4, 0, j * 4], 4, 4);
+  box('brick', 0, 0, -3, 24, 12, 1, 0.5); for (const d of [-1, 1]) { column(d * 3.6, -2, 7.5, 0.5); brazier(d * 2.6, 1.6, 0); quad('cloth', [d * 5.6 - 0.8, 2.6, -2.45], [d * 5.6 + 0.8, 2.6, -2.45], [d * 5.6 + 0.8, 7, -2.45], [d * 5.6 - 0.8, 7, -2.45], 1, 3, [0.9, 0.85, 1.15]); }
+  for (let i = 0; i < 7; i++) { const a = Math.PI * (i + 0.5) / 7; box('block', Math.cos(a) * 3.6, 7.6 + Math.sin(a) * 2.2, -2, 1.2, 0.6, 1.0, 1); }
+  for (let i = 0; i < 3; i++) prism('block', 0, i * 0.3, 0, 2.2 - i * 0.45, 2.2 - i * 0.45, 0.3, 8, 3); prism('block', 0, 0.9, 0, 0.6, 0.5, 0.6, 6, 2); sword(0, 1.3, 0, 1.15);
+}
+
+T.roof = tex(32, (x, y) => { const row = y >> 2, e = (y & 3) === 0 || ((x + (row & 1) * 4) & 7) === 0; return e ? [40, 30, 70] : mul([120, 110, 200], 0.75 + 0.3 * hsh((x + (row & 1) * 4) >> 3, row)); });
+T.rock = tex(32, (x, y) => mul([150, 140, 165], 0.7 + 0.25 * hsh(x >> 2, y >> 2) + 0.15 * hsh(x, y)));
+function terrain(hf, x0, x1, z0, z1, nx, nz, t, tintFn, us) { const P = (i, j) => { const x = x0 + (x1 - x0) * i / nx, z = z0 + (z1 - z0) * j / nz; return [x, hf(x, z), z]; }, N = (p) => { const e = 0.6; return nrm([hf(p[0] - e, p[2]) - hf(p[0] + e, p[2]), 2 * e, hf(p[0], p[2] - e) - hf(p[0], p[2] + e)]); };
+  const b = B[t] || (B[t] = []); const V = (p) => { const c = light(p, N(p), tintFn(p), 0); b.push(p[0], p[1], p[2], p[0] * us, p[2] * us, c[0], c[1], c[2]); };
+  for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) { const a = P(i, j + 1), bb = P(i + 1, j + 1), c = P(i + 1, j), d = P(i, j); V(a); V(bb); V(c); V(a); V(c); V(d); } }
+function treeAt(x, y, z, h = 3, tint = [1, 1, 1]) { prism('bark', x, y - 0.3, z, 0.18, 0.1, h * 0.5 + 0.3, 5, 2); for (let i = 0; i < 3; i++) prism('leaf', x, y + h * 0.35 + i * h * 0.22, z, 1.1 - i * 0.3, 0.0, h * 0.42, 6, 2, tint); }
+function gem(x, y, z, r, h, col, em = 1.5) { prism('white', x, y, z, 0.02, r, h * 0.45, 6, 1, col, em, false); prism('white', x, y + h * 0.45, z, r, 0.0, h * 0.55, 6, 1, mul(col, 1.25), em, false); }
+function rtower(x, y, z, r, h, roofH, rt = [1, 1, 1]) { prism('brick', x, y, z, r * 1.08, r, h, 10, 3); prism('block', x, y + h, z, r * 1.25, r * 1.25, 0.7, 10, 3); for (let i = 0; i < 5; i++) { const a = i / 5 * 6.2832 + 0.3; box('white', x + Math.cos(a) * r * 1.02, y + h * rr(0.45, 0.85), z + Math.sin(a) * r * 1.02, 0.35, 0.7, 0.35, 1, [1, 0.8, 0.4], 2.2); }
+  prism('roof', x, y + h + 0.7, z, r * 1.45, 0.0, roofH, 10, 4, rt); const ty = y + h + 0.7 + roofH; prism('gold', x, ty - 0.2, z, 0.07, 0.07, 1.6, 4); tri('white', [[x, ty + 1.4, z], [x + 1.5, ty + 1.05, z], [x, ty + 0.7, z]], [[0, 0], [1, 0], [0, 1]], [1, 0.3, 0.65], 1.4); }
+const proj = (name, p) => PROJ[name] = p;
+if (SCENE === 'castle' || SCENE === 'vista') {
+  const V = SCENE === 'vista'; SMOOTH = true; STARS = true; MOON = V ? [-0.62, 0.62, 0.17] : [0.6, 0.6, 0.2];
+  EYE = V ? [-22, 9, 20] : [1.5, 3.4, 17]; LOOK = V ? [2, 15, -34] : [0, 11.5, -34]; CAM = EYE; FOV = V ? 1.05 : 0.98; FOG = [0.5, 0.27, 0.56]; FOGD = [20, 135]; sky([0.04, 0.03, 0.2], [0.34, 0.14, 0.52], [1.0, 0.56, 0.52]);
+  L.amb = [0.2, 0.18, 0.42]; L.dir = [-0.65, 0.4, 0.55]; L.dirc = [1.05, 0.6, 0.55]; L.pts = [[[-2.2, 13.5, -22], [1.6, 0.8, 0.3], 9], [[2.2, 13.5, -22], [1.6, 0.8, 0.3], 9], [[6, 4, 8], [1.5, 0.3, 0.9], 6]];
+  const pathx = (z) => 3.2 * Math.sin((z + 34) * 0.085) + (z > 4 ? (z - 4) * 0.12 : 0);
+  const hf = (x, z) => { const d = Math.hypot(x * 0.9, z + 34), hill = 11.5 * Math.exp(-(d * d) / (2 * 15 * 15)), roll = 1.3 * Math.sin(x * 0.13 + 1) * Math.cos(z * 0.11) + 0.7 * Math.sin(x * 0.29 + z * 0.21); return hill + roll * Math.min(1, d / 26) - 0.4 + Math.max(0, (Math.abs(x) - 30) * 0.12); };
+  terrain(hf, -90, 90, -110, 26, 60, 46, 'grass', (p) => { const onp = Math.abs(p[0] - pathx(p[2])) < 1.5 && p[2] > -27 && p[2] < 22; const k = Math.min(1, Math.max(0, p[1] / 11)); return onp ? [2.3, 1.75, 1.5] : [0.8 + 0.7 * k, 1.05 + 0.15 * k, 0.85 + 0.75 * k]; }, 0.25);
+  // far ranges, blending into the sky
+  for (const [x, z, r, h, k] of [[-70, -120, 40, 46, 0.55], [-20, -150, 50, 60, 0.45], [50, -130, 44, 52, 0.5], [95, -110, 36, 34, 0.55], [-110, -100, 34, 30, 0.6]]) prism('rock', x, -2, z, r, 3, h, 7, 4, [k, k * 0.8, k * 1.5]);
+  GR = { y0: 6, y1: 34, lo: [0.62, 0.56, 0.95], hi: [1.2, 1.02, 0.98] };
+  const cy = 6, cz = -34;
+  box('brick', 0, cy, cz + 8, 20, 9.5, 1.4, 0.5); box('brick', 0, cy, cz - 8, 20, 10.5, 1.4, 0.5); for (const d of [-1, 1]) box('brick', d * 10, cy, cz, 1.4, 10, 16, 0.5);
+  for (let i = -6; i <= 6; i++) if (Math.abs(i) > 1) box('block', i * 1.5, cy + 9.5, cz + 8, 0.8, 0.8, 1.5, 1);
+  rtower(-10, cy, cz + 8, 2.4, 14, 5, [1.0, 0.9, 1.3]); rtower(10, cy, cz + 8, 2.4, 14, 5, [1.0, 0.9, 1.3]); rtower(-10, cy, cz - 8, 2.6, 18, 6, [0.9, 1.0, 1.3]); rtower(10, cy, cz - 8, 2.6, 17, 6, [0.9, 1.0, 1.3]);
+  box('brick', 0, cy, cz - 1, 9, 17, 8, 0.5); for (let i = -2; i <= 2; i++) for (const zz of [cz + 3, cz - 5]) box('block', i * 2, cy + 17, zz, 1, 0.9, 0.8, 1); for (let i = -1; i <= 1; i++) for (let j = 0; j < 2; j++) box('white', i * 2.6, cy + 9.5 + j * 3.6, cz + 3.02, 0.6, 1.5, 0.06, 1, [1, 0.8, 0.4], 2.2);
+  rtower(0, cy + 17, cz - 1.5, 2.6, 9, 8, [1.25, 0.8, 1.2]); rtower(-4.6, cy + 12, cz - 3, 1.5, 9, 4.5, [1.0, 0.9, 1.3]); rtower(4.6, cy + 12, cz - 3, 1.5, 11, 4.5, [1.0, 0.9, 1.3]); rtower(-6.5, cy, cz + 2, 1.7, 15, 4, [0.9, 1.0, 1.3]);
+  // gatehouse and the lit door
+  box('brick', 0, cy, cz + 9.6, 6, 11, 3, 0.5); for (let i = -1; i <= 1; i++) box('block', i * 2.2, cy + 11, cz + 10.6, 1.1, 0.9, 1, 1); box('white', 0, cy + 4.6, cz + 11.12, 2.4, 3.6, 0.06, 1, [1, 0.72, 0.36], 2.4); prism('white', 0, cy + 8.2, cz + 11.14, 1.2, 0.0, 1.0, 3, 1, [1, 0.72, 0.36], 2.4, false); box('white', 0, cy + 9.6, cz + 11.12, 0.5, 0.5, 0.06, 1, [1, 0.3, 0.65], 2);
+  GR = null; for (const d of [-1, 1]) { prism('iron', d * 2.2, hf(d * 2.2, -22) - 0.2, -22, 0.14, 0.12, 1.6, 5); prism('iron', d * 2.2, hf(d * 2.2, -22) + 1.4, -22, 0.2, 0.5, 0.35, 6, 1, [1, 1, 1], 0, false); flame(d * 2.2, hf(d * 2.2, -22) + 1.8, -22, 1.4); }
+  seed = 5; for (let i = 0; i < 60; i++) { const x = rr(-55, 55), z = rr(-70, 12); if (Math.hypot(x, z + 34) < 15 || Math.abs(x - pathx(z)) < 3.5 || Math.hypot(x - EYE[0], z - EYE[2]) < 7) continue; treeAt(x, hf(x, z), z, rr(3.2, 6), [0.9, 1.0, 1.2]); }
+  for (let i = 0; i < 26; i++) { const x = rr(-30, 30), z = rr(-20, 14); if (Math.abs(x - pathx(z)) < 2) continue; prism('rock', x, hf(x, z) - 0.2, z, rr(0.3, 0.9), rr(0.1, 0.4), rr(0.4, 1.1), 5, 2); }
+  if (!V) { const sx = 6, sz = 8, sy = hf(sx, sz); prism('rock', sx, sy - 0.3, sz, 1.5, 1.1, 0.9, 7, 2); prism('rock', sx, sy + 0.6, sz, 0.8, 0.6, 0.6, 6, 2); sword(sx, sy + 0.9, sz, 1.25); }
+}
+if (SCENE === 'heartroom') {
+  SMOOTH = true; const NARROW = q.get('n') === '1'; EYE = NARROW ? [0, 12.2, 14.4] : [0, 10.5, 13.5]; LOOK = [0, 2.1, -0.6]; CAM = EYE; FOV = NARROW ? 1.13 : 0.98; FOG = [0.1, 0.05, 0.22]; FOGD = [14, 46]; sky([0.02, 0.02, 0.07], [0.05, 0.03, 0.13], [0.09, 0.05, 0.18]);
+  L.amb = [0.17, 0.14, 0.3]; L.dir = [0.1, 0.9, 0.4]; L.dirc = [0.2, 0.2, 0.42]; L.pts = [[[0, 5, 0.5], [1.7, 0.35, 1.0], 12]];
+  const NAMES = ['kick', 'bass', 'open', 'hat', 'rim', 'clap', 'stab', 'roll'], COLS = [[1, 0.35, 0.5], [0.5, 0.45, 1], [0.4, 0.9, 1], [1, 0.85, 0.4], [0.75, 0.45, 1], [1, 0.5, 0.85], [0.45, 1, 0.75], [1, 0.6, 0.35]];
+  const pos = NAMES.map((n, i) => { const a = (i + 0.5) / 8 * 6.2832 + Math.PI / 2; return NARROW ? [Math.cos(a) * 6.9, Math.sin(a) * 6.6 - 0.2] : [Math.cos(a) * 9.2, Math.sin(a) * 6.4 - 0.4]; });
+  pos.forEach((p, i) => L.pts.push([[p[0], 2.6, p[1]], mul(COLS[i], 1.1), 4.5]));
+  prism('tile', 0, -0.2, 0, 14, 14, 0.2, 20, 7); prism('cobble', 0, 0, 0, 4.2, 4.2, 0.12, 14, 6); for (let i = 0; i < 3; i++) prism('block', 0, 0.12 + i * 0.32, 0, 3.0 - i * 0.55, 3.0 - i * 0.55, 0.32, 10, 4); prism('block', 0, 1.08, 0, 0.9, 0.7, 0.7, 8, 2); prism('gold', 0, 1.78, 0, 0.75, 0.3, 0.3, 8);
+  heart(0, 4.3, 0, 2.3, 0.42, [1, 0.25, 0.6], 1.6); proj('heart', [0, 4.2, 0]);
+  for (let i = 0; i < 20; i++) { const a = i / 20 * 6.2832, x = Math.cos(a) * 13.6, z = Math.sin(a) * 13.6; if (z > 9) continue; column(x, z, 9, 0.55); }
+  prism('brick', 0, 0, 0, 15.2, 15.2, 13, 20, 8, [0.8, 0.8, 1]);
+  pos.forEach((p, i) => { prism('block', p[0], 0, p[1], 0.85, 0.7, 0.3, 8, 2); prism('block', p[0], 0.3, p[1], 0.5, 0.42, 1.0, 8, 2); prism('gold', p[0], 1.3, p[1], 0.62, 0.5, 0.18, 8); gem(p[0], 1.6, p[1], 0.46, 1.3, mul(COLS[i], 0.8), 1.0); proj(NAMES[i], [p[0], 2.2, p[1]]); proj(NAMES[i] + '_b', [p[0], 0.1, p[1]]); });
+  for (let i = 0; i < 6; i++) { const a = Math.PI * (1.08 + i * 0.168), x = Math.cos(a) * 12.4, z = Math.sin(a) * 12.4; brazier(x, z, 0); L.pts.push([[x, 2.4, z], [1.3, 0.7, 0.3], 5]); }
+}
+
+if (SCENE === 'ring') {
+  EYE = [0, 8.2, 11.6]; LOOK = [0, 0.9, -0.4]; CAM = EYE; FOV = 0.92; FOG = [0.03, 0.02, 0.06]; FOGD = [9, 30]; sky([0.01, 0.01, 0.03], [0.02, 0.015, 0.05], [0.03, 0.02, 0.07]);
+  L.amb = [0.15, 0.125, 0.25]; L.dir = [0.1, 1, 0.5]; L.dirc = [0.16, 0.15, 0.3]; L.pts = [[[0, 3.2, 0], [1.9, 0.5, 1.1], 10.5]];
+  prism('cobble', 0, -0.2, 0, 13, 13, 0.2, 16, 7); prism('tile', 0, 0, 0, 3.4, 3.4, 0.1, 12, 3); for (let i = 0; i < 2; i++) prism('block', 0, 0.1 + i * 0.3, 0, 1.7 - i * 0.5, 1.7 - i * 0.5, 0.3, 8, 3);
+  heart(0, 2.2, 0, 1.25, 0.32, [1, 0.25, 0.6], 1.5); proj('heart', [0, 2.2, 0]); proj('heart_r', [1.2, 2.2, 0]);
+  const RX = 7.0, RZ = 5.2;
+  for (let i = 0; i < 16; i++) { const a = -Math.PI / 2 + i / 16 * 6.2832, x = Math.cos(a) * RX, z = Math.sin(a) * RZ, hh = 2.0 + (i % 4 === 0 ? 0.5 : 0);
+    prism('rock', x, 0, z, 0.62, 0.5, 0.25, 6, 2, [1.3, 1.3, 1.5]); prism('block', x, 0.25, z, 0.5, 0.4, hh, 5, 2, i % 4 === 0 ? [1.9, 1.7, 1.4] : [1.5, 1.5, 1.75]); prism('rock', x, 0.25 + hh, z, 0.4, 0.12, 0.3, 5, 1);
+    proj('s' + i, [x, 0.25 + hh, z]); proj('s' + i + 'b', [x, 0.1, z]); proj('s' + i + 'r', [x + 0.5, 0.25 + hh, z]); }
+  for (const [x, z] of [[-9.2, -3], [9.2, -3], [-9, 4.2], [9, 4.2]]) { brazier(x, z, 0); L.pts.push([[x, 2.3, z], [1.7, 0.85, 0.35], 11]); }
+  for (let i = 0; i < 14; i++) { const a = i / 14 * 6.2832 + 0.22, x = Math.cos(a) * 11.6, z = Math.sin(a) * 11.6; if (z > -1) continue; column(x, z, 8, 0.6); }
+  prism('brick', 0, 0, 0, 13.2, 13.2, 11, 16, 8, [0.75, 0.75, 0.95]);
+  for (let i = 0; i < 5; i++) { const a = Math.PI * (1.2 + i * 0.15), x = Math.cos(a) * 12.9, z = Math.sin(a) * 12.9; quad('cloth', [x - 0.9, 3, z + 0.05], [x + 0.9, 3, z + 0.05], [x + 0.9, 7.4, z + 0.05], [x - 0.9, 7.4, z + 0.05], 1, 2, [1, 1, 1]); }
+}
+if (SCENE === 'village') {   // 32 steps: a village at night, two rings of huts round the well
+  STARS = true; MOON = [0.62, 0.7, 0.13]; EYE = [-0.9, 9.4, 13.6]; LOOK = [-0.9, 0.4, -0.6]; CAM = EYE; FOV = 0.92; FOG = [0.03, 0.03, 0.09]; FOGD = [12, 40]; sky([0.01, 0.01, 0.05], [0.04, 0.03, 0.12], [0.1, 0.06, 0.2]);
+  L.amb = [0.17, 0.16, 0.3]; L.dir = [0.3, 1, 0.4]; L.dirc = [0.2, 0.2, 0.42]; L.pts = [[[0, 2.6, 0], [1.9, 0.6, 1.1], 9]];
+  prism('grass', 0, -0.2, 0, 30, 30, 0.2, 16, 9, [0.5, 0.75, 0.6]); prism('cobble', 0, 0, 0, 3.0, 3.0, 0.06, 12, 3); 
+  prism('block', 0, 0.06, 0, 0.9, 0.9, 0.5, 8, 2); prism('water', 0, 0.56, 0, 0.7, 0.7, 0.02, 8, 1, [0.6, 0.5, 1.2]); heart(0, 2.0, 0, 0.8, 0.25, [1, 0.25, 0.6], 1.5); proj('heart', [0, 2.0, 0]);
+  for (let i = 0; i < 32; i++) { const ring = i >> 4, k = i & 15, a = -Math.PI / 2 + (k + (ring ? 0.5 : 0)) / 16 * 6.2832, RX = ring ? 9.3 : 5.5, RZ = ring ? 7.0 : 4.0, x = Math.cos(a) * RX, z = Math.sin(a) * RZ, big = k % 4 === 0, r = big ? 0.62 : 0.52, hb = big ? 1.0 : 0.75, hr = big ? 1.05 : 0.8;
+    prism(big ? 'brick' : 'wood', x, 0, z, r, r * 0.94, hb, 6, 2, big ? [1.5, 1.4, 1.6] : [1.25, 1.15, 1.35]); prism('cloth', x, hb, z, r * 1.35, 0.02, hr, 6, 2, big ? [1.5, 1.2, 0.8] : [0.8, 0.75, 1.25]);
+    proj('s' + i, [x, hb + hr * 0.55, z]); proj('s' + i + 'b', [x, 0.05, z]); proj('s' + i + 'r', [x + r * 1.05, hb + hr * 0.55, z]); }
+  for (const [x, z] of [[-3.4, 0], [3.4, 0], [-12.6, 2], [12.6, 2], [-8, -6.5], [8, -6.5]]) { brazier(x, z, 0); L.pts.push([[x, 2.2, z], [1.6, 0.8, 0.35], 8]); }
+  for (let i = 0; i < 60; i++) { const a = rr(0, 6.2832), d = rr(13.2, 24), x = Math.cos(a) * d, z = Math.sin(a) * d * 0.8; if (z > 9.5) continue; treeAt(x, 0, z, rr(2.6, 4.4), [0.55, 0.7, 0.75]); }
+  for (let i = 0; i < 40; i++) { const a = i / 40 * 6.2832, x = Math.cos(a) * 12.4, z = Math.sin(a) * 9.0; if (z > 8.2 || (Math.abs(x) < 1.5 && z > 0)) continue; prism('bark', x, 0, z, 0.12, 0.08, 1.2, 4, 1, [0.8, 0.8, 1]); }
+}
+if (SCENE === 'keep') {   // 64 steps: the keep, four floors of sixteen windows
+  STARS = true; MOON = [-0.7, 0.78, 0.11]; EYE = [-1.9, 5.9, 20.6]; LOOK = [-1.9, 5.5, 0]; CAM = EYE; FOV = 0.86; FOG = [0.03, 0.02, 0.08]; FOGD = [14, 46]; sky([0.01, 0.01, 0.05], [0.05, 0.03, 0.13], [0.12, 0.06, 0.2]);
+  L.amb = [0.16, 0.15, 0.28]; L.dir = [0.2, 0.6, 1]; L.dirc = [0.22, 0.2, 0.4]; L.pts = [];
+  prism('cobble', 0, -0.2, 0, 34, 34, 0.2, 12, 10, [0.8, 0.8, 1]); box('brick', 0, 0, -1.0, 23.4, 10.6, 1.2, 0.5, [0.95, 0.92, 1.15]);
+  for (let i = 0; i < 24; i++) box('brick', -11.3 + i * 0.983, 10.6, -1.0, 0.55, 0.55, 1.2, 0.5, [0.9, 0.88, 1.1]);
+  for (let f = 0; f < 4; f++) { const y = 8.15 - f * 2.35; box('block', 0, y - 0.32, -0.38, 23.0, 0.16, 0.16, 6, [1.1, 1.05, 1.3]);
+    for (let c = 0; c < 16; c++) { const i = f * 16 + c, x = (c - 7.5) * 1.38 + (c > 7 ? 0.35 : -0.35), big = c % 4 === 0, w = 0.34, hh = big ? 1.25 : 1.05;
+      box('block', x, y - 0.16, -0.42, w * 2 + 0.3, hh + 0.3, 0.1, 1, big ? [1.7, 1.5, 1.2] : [1.3, 1.25, 1.5]); box('white', x, y, -0.36, w * 2, hh, 0.04, 1, [0.06, 0.05, 0.12]); prism('block', x, y + hh, -0.38, w + 0.12, 0.02, 0.38, 4, 1, big ? [1.7, 1.5, 1.2] : [1.3, 1.25, 1.5]);
+      proj('s' + i, [x, y + hh, -0.3]); proj('s' + i + 'b', [x, y, -0.3]); proj('s' + i + 'r', [x + w, y + hh, -0.3]); } }
+  rtower(-13.2, 0, -0.6, 1.7, 12.4, 3.2); rtower(13.2, 0, -0.6, 1.7, 12.4, 3.2);
+  heart(0, 12.3, -0.9, 0.85, 0.25, [1, 0.25, 0.6], 1.5); proj('heart', [0, 12.3, -0.9]);
+  for (const x of [-9.6, -3.2, 3.2, 9.6]) { brazier(x, 2.6, 0); L.pts.push([[x, 2.4, 2.4], [1.7, 0.85, 0.4], 9]); }
+  for (const x of [-16.5, 16.5, -19, 19]) treeAt(x, 0, rr(-2, 3), rr(4, 6), [0.5, 0.65, 0.75]);
+}
+if (SCENE === 'realm') {   // 128 steps: the whole realm from above, a road of beacons winding across it in eight rows
+  EYE = [-2.6, 22.5, 16.2]; LOOK = [-2.6, 0, -0.9]; CAM = EYE; FOV = 0.84; FOG = [0.03, 0.03, 0.09]; FOGD = [24, 70]; sky([0.01, 0.01, 0.05], [0.03, 0.02, 0.1], [0.05, 0.04, 0.14]);
+  L.amb = [0.3, 0.28, 0.48]; L.dir = [0.35, 1, 0.3]; L.dirc = [0.42, 0.4, 0.7]; L.pts = [];
+  const hf = (x, z) => 0.5 * Math.sin(x * 0.31 + 1) * Math.cos(z * 0.27) + 0.35 * Math.sin(x * 0.11 - z * 0.19), rowZ = (r) => -11.2 + r * 3.0, colX = (c) => (c - 7.5) * 1.7;
+  const lake = (x, z) => Math.hypot((x + 9.5) / 3.6, (z - 4.6) / 1.05) < 1;
+  terrain((x, z) => lake(x, z) ? -0.25 : hf(x, z), -30, 30, -22, 16, 60, 38, 'grass', (p) => { const k = Math.min(1, Math.max(0, (p[1] + 0.6) / 1.6)); return lake(p[0], p[2]) ? [0.3, 0.3, 0.5] : [0.45 + 0.3 * k, 0.72 + 0.2 * k, 0.6 + 0.25 * k]; }, 0.3);
+  quad('water', [-13.4, -0.12, 5.8], [-5.6, -0.12, 5.8], [-5.6, -0.12, 3.4], [-13.4, -0.12, 3.4], 4, 1, [0.5, 0.45, 1.3], 0.5);
+  for (let r = 0; r < 8; r++) { const z = rowZ(r); for (let c = 0; c < 15; c++) { const x0 = colX(c), x1 = colX(c + 1), y0 = hf(x0, z) + 0.05, y1 = hf(x1, z) + 0.05; quad('cobble', [x0, y0, z + 0.32], [x1, y1, z + 0.32], [x1, y1, z - 0.32], [x0, y0, z - 0.32], 1, 0.4, [2.0, 1.7, 1.5]); }
+    if (r < 7) { const x = colX(r % 2 ? 0 : 15) + (r % 2 ? -0.5 : 0.5); for (let k = 0; k < 4; k++) { const za = z + k * 0.75, zb = za + 0.75, ya = hf(x, za) + 0.05, yb = hf(x, zb) + 0.05; quad('cobble', [x - 0.32, yb, zb], [x + 0.32, yb, zb], [x + 0.32, ya, za], [x - 0.32, ya, za], 0.4, 1, [2.0, 1.7, 1.5]); } }
+    for (let c = 0; c < 16; c++) { const i = r * 16 + c, cc = r % 2 ? 15 - c : c, x = colX(cc), y = hf(x, z) + 0.05, big = c % 4 === 0, hh = big ? 1.0 : 0.7; prism('block', x, y, z, 0.27, 0.2, hh, 5, 1, big ? [1.9, 1.7, 1.3] : [1.5, 1.5, 1.8]); prism('iron', x, y + hh, z, 0.16, 0.32, 0.18, 5, 1, [1.4, 1.4, 1.6], 0, false);
+      proj('s' + i, [x, y + hh + 0.14, z]); proj('s' + i + 'b', [x, y, z]); proj('s' + i + 'r', [x + 0.34, y + hh + 0.14, z]); } }
+  const gap = (r) => rowZ(r) + 1.5, G = (x, z) => hf(x, z);
+  heart(-15.6, G(-15.6, -11.2) + 1.6, -11.2, 0.7, 0.22, [1, 0.25, 0.6], 1.5); prism('block', -15.6, G(-15.6, -11.2), -11.2, 0.7, 0.5, 0.7, 6, 1); proj('heart', [-15.6, G(-15.6, -11.2) + 1.6, -11.2]); L.pts.push([[-15.6, 2, -11.2], [1.8, 0.5, 1.0], 6]);
+  for (let i = 0; i < 7; i++) { const x = -3 + (i % 4) * 1.5 + (i > 3 ? 0.7 : 0), z = gap(0) + (i > 3 ? 0.45 : -0.35), y = G(x, z); prism('wood', x, y, z, 0.36, 0.34, 0.5, 6, 1, [1.3, 1.2, 1.4]); prism('cloth', x, y + 0.5, z, 0.52, 0.02, 0.5, 6, 1, [1.4, 1.1, 0.8]); } L.pts.push([[-0.5, 1.6, gap(0)], [1.6, 0.9, 0.4], 5]);
+  for (let i = 0; i < 26; i++) { const x = rr(4, 13.5), z = gap(1) + rr(-0.55, 0.55); treeAt(x, G(x, z), z, rr(1.0, 1.7), [0.5, 0.75, 0.7]); }
+  { const x = -7, z = gap(2), y = G(x, z); tower(x, y, z, 1.5, 1.3); tower(x - 1.2, y, z + 0.1, 0.7, 2.0); tower(x + 1.2, y, z + 0.1, 0.7, 2.0); prism('cloth', x, y + 1.3, z, 0.5, 0.02, 1.2, 6, 1, [1.3, 0.5, 0.9]); L.pts.push([[x, 2.4, z + 1], [1.6, 0.8, 0.4], 5]); }
+  for (let i = 0; i < 9; i++) { const x = 5 + i * 1.0 + rr(-0.2, 0.2), z = gap(3) + rr(-0.3, 0.3), s = rr(0.7, 1.25); prism('block', x, G(x, z) - 0.1, z, 0.75 * s, 0.02, 1.5 * s, 5, 2, [1.0, 1.0, 1.3]); prism('white', x, G(x, z) + 0.95 * s, z, 0.28 * s, 0.01, 0.56 * s, 5, 1, [1.5, 1.5, 1.8]); }
+  for (let i = 0; i < 20; i++) { const x = rr(2, 13.5), z = gap(4) + rr(-0.5, 0.5); treeAt(x, G(x, z), z, rr(1.0, 1.6), [0.75, 0.55, 0.8]); }
+  for (let i = 0; i < 5; i++) { const x = 6 + i * 1.3, z = gap(5) + (i % 2 ? 0.3 : -0.3), y = G(x, z); prism('brick', x, y, z, 0.34, 0.3, 0.9, 6, 1, [1.4, 1.3, 1.5]); prism('cloth', x, y + 0.9, z, 0.48, 0.02, 0.7, 6, 1, [0.8, 0.8, 1.4]); } L.pts.push([[8.5, 1.8, gap(5)], [1.5, 0.8, 0.5], 5]);
+  for (let i = 0; i < 22; i++) { const x = rr(-13.5, 13.5), z = gap(6) + rr(-0.5, 0.5); if (Math.abs(x) < 2) continue; treeAt(x, G(x, z), z, rr(1.1, 1.8), [0.5, 0.75, 0.7]); }
+  { const x = 0, z = gap(6), y = G(x, z); rtower(x, y, z, 0.6, 2.2, 1.2); L.pts.push([[x, 2.5, z + 1], [1.3, 0.6, 1.5], 5]); }
+  for (let i = 0; i < 16; i++) { const x = -16 + i * 2.1 + rr(-0.4, 0.4), z = -15 + rr(-1, 1), s = rr(1.3, 2.4); prism('block', x, -0.3, z, 1.5 * s, 0.02, 2.4 * s, 5, 3, [0.85, 0.85, 1.15]); prism('white', x, -0.3 + 1.56 * s, z, 0.53 * s, 0.01, 0.85 * s, 5, 1, [1.4, 1.4, 1.7]); }
+  for (let i = 0; i < 70; i++) { const x = rr(-28, 28), z = rr(-13, 13); if (Math.abs(x) < 15.5) continue; treeAt(x, G(x, z), z, rr(1.2, 2.2), [0.45, 0.65, 0.65]); }
+}
+if (SCENE === 'forge') {   // the forge: where a track's sound is made
+  EYE = [0.4, 3.3, 9.6]; LOOK = [0.2, 2.1, 0]; CAM = EYE; FOV = 0.95; FOG = [0.04, 0.02, 0.05]; FOGD = [8, 26]; sky([0.01, 0.01, 0.03], [0.02, 0.015, 0.05], [0.03, 0.02, 0.07]);
+  L.amb = [0.15, 0.12, 0.22]; L.dir = [0.1, 1, 0.5]; L.dirc = [0.14, 0.13, 0.26]; L.pts = [[[-4.6, 2.2, -2.2], [2.4, 1.0, 0.3], 10], [[0, 2.2, 1.4], [1.8, 0.6, 0.5], 5], [[5.5, 3.4, -2], [1.4, 0.7, 0.35], 7]];
+  box('cobble', 0, -0.2, 0, 22, 0.2, 16, 5); box('brick', 0, 0, -5.2, 22, 9, 0.6, 0.5, [0.8, 0.78, 1]); box('brick', -9.2, 0, 0, 0.6, 9, 16, 0.5, [0.7, 0.7, 0.9]); box('brick', 9.2, 0, 0, 0.6, 9, 16, 0.5, [0.7, 0.7, 0.9]);
+  for (const x of [-6, 0, 6]) box('wood', x, 7.2, -1, 0.5, 0.5, 9, 1, [0.9, 0.8, 1]); box('wood', 0, 7.7, -1.5, 19, 0.4, 0.5, 4, [0.9, 0.8, 1]);
+  // the furnace, its mouth full of fire
+  box('brick', -5.2, 0, -3.6, 4.2, 3.4, 2.6, 0.5, [1.2, 1.0, 1.0]); prism('brick', -5.2, 3.4, -3.6, 1.9, 0.7, 4.4, 4, 2, [1.0, 0.9, 0.95]); box('white', -5.2, 0.6, -2.28, 2.0, 1.5, 0.05, 1, [1, 0.42, 0.08], 1.6); box('white', -5.2, 0.7, -2.24, 1.3, 0.9, 0.05, 1, [1, 0.8, 0.3], 1.8);
+  flame(-5.6, 0.9, -2.15, 1.3); flame(-4.8, 0.8, -2.1, 1.0); box('block', -5.2, 0, -2.0, 2.8, 0.4, 0.7, 1);
+  // the anvil on its stump, a glowing piece on it, the hammer leaning by
+  prism('bark', 0, 0, 1.2, 0.75, 0.7, 0.9, 8, 2, [1.1, 1, 1.2]); box('iron', 0, 0.9, 1.2, 0.9, 0.35, 0.7, 1, [1.2, 1.2, 1.5]); box('iron', 0, 1.25, 1.2, 0.55, 0.3, 0.5, 1, [1.2, 1.2, 1.5]); box('iron', 0, 1.55, 1.2, 1.9, 0.4, 0.8, 1, [1.5, 1.5, 1.9]); prism('iron', 1.25, 1.62, 1.2, 0.02, 0.3, 0.26, 4, 1, [1.5, 1.5, 1.9]);
+  box('white', -0.1, 1.95, 1.2, 1.1, 0.14, 0.3, 1, [1, 0.5, 0.75], 1.7); proj('anvil', [0, 2.1, 1.2]); heart(-0.1, 2.75, 1.2, 0.42, 0.14, [1, 0.3, 0.65], 1.6);
+  box('wood', 1.9, 0, 1.9, 0.14, 1.9, 0.14, 1, [1.2, 1, 1]); box('iron', 1.9, 1.7, 1.9, 0.7, 0.42, 0.42, 1, [1.4, 1.4, 1.7]);
+  // bellows, water trough, racks of tools and blades, barrels
+  prism('wood', -2.6, 0.5, -2.4, 0.9, 0.2, 1.6, 4, 2, [1.2, 1, 1.1]); box('wood', -2.6, 0, -2.4, 0.3, 0.5, 0.3, 1);
+  box('wood', 4.2, 0, 0.6, 2.6, 0.9, 1.1, 1, [1, 0.9, 1.1]); box('water', 4.2, 0.9, 0.6, 2.3, 0.03, 0.85, 1, [0.5, 0.5, 1.3], 0.5);
+  box('wood', 5.6, 3.6, -4.8, 6, 0.25, 0.3, 3); for (let i = 0; i < 6; i++) sword(3.2 + i * 0.95, 1.6, -4.75, 0.9);
+  box('wood', -1.2, 3.9, -4.8, 3.4, 0.25, 0.3, 2); for (let i = 0; i < 4; i++) { box('wood', -2.4 + i * 0.8, 2.4, -4.8, 0.1, 1.5, 0.1, 1, [1.2, 1, 1]); box('iron', -2.4 + i * 0.8, 2.2, -4.8, 0.36 + (i % 2) * 0.2, 0.3, 0.2, 1, [1.4, 1.4, 1.7]); }
+  for (const [x, z] of [[7.6, -3.6], [8.0, -2.2], [-8.1, 2.4]]) { prism('wood', x, 0, z, 0.6, 0.6, 1.3, 8, 2, [1.1, 0.95, 1.1]); prism('iron', x, 1.0, z, 0.63, 0.63, 0.1, 8, 1); }
+  brazier(7.2, 2.8, 0); L.pts.push([[7.2, 2.2, 2.8], [1.6, 0.8, 0.35], 7]);
+  quad('cloth', [-8.85, 3, 2.6], [-8.85, 3, 0.8], [-8.85, 7, 0.8], [-8.85, 7, 2.6], 1, 2, [1, 1, 1]);
+}
+if (SMOOTH) for (const k in T) { gl.bindTexture(gl.TEXTURE_2D, T[k]); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); }
+// ---- draw
+const VS = `attribute vec3 p;attribute vec2 uv;attribute vec3 col;uniform mat4 m;uniform vec2 res;varying vec2 vuv;varying vec3 vc;varying float vd;void main(){vec4 q=m*vec4(p,1.);q.xy=floor(q.xy/q.w*res*.5+.5)/(res*.5)*q.w;gl_Position=q;vuv=uv;vc=col;vd=q.w;}`;
+const FS = `precision mediump float;uniform sampler2D t;uniform vec3 fog;uniform vec2 fd;varying vec2 vuv;varying vec3 vc;varying float vd;
+float bayer(vec2 p){vec2 q=mod(p,4.);float i=q.x+q.y*4.;float v=0.;if(i<1.)v=0.;else if(i<2.)v=8.;else if(i<3.)v=2.;else if(i<4.)v=10.;else if(i<5.)v=12.;else if(i<6.)v=4.;else if(i<7.)v=14.;else if(i<8.)v=6.;else if(i<9.)v=3.;else if(i<10.)v=11.;else if(i<11.)v=1.;else if(i<12.)v=9.;else if(i<13.)v=15.;else if(i<14.)v=7.;else if(i<15.)v=13.;else v=5.;return v/16.-.5;}
+void main(){vec3 c=texture2D(t,vuv).rgb*vc;float f=clamp((vd-fd.x)/(fd.y-fd.x),0.,1.);c=mix(c,fog,f*f*(fd.y>0.?1.:0.)+ (fd.y>0.?0.:0.));c=clamp(c,0.,1.);c=floor(c*31.+.5+bayer(gl_FragCoord.xy))/31.;gl_FragColor=vec4(c,1.);}`;
+const sh = (ty, s) => { const o = gl.createShader(ty); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; };
+const pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(pr); gl.useProgram(pr);
+const persp = (fov, asp, n, f) => { const t = 1 / Math.tan(fov / 2); return [t / asp, 0, 0, 0, 0, t, 0, 0, 0, 0, (f + n) / (n - f), -1, 0, 0, 2 * f * n / (n - f), 0]; };
+const look = (e, c) => { const z = nrm(sub(e, c)), x = nrm(cross([0, 1, 0], z)), y = cross(z, x); return [x[0], y[0], z[0], 0, x[1], y[1], z[1], 0, x[2], y[2], z[2], 0, -dot(x, e), -dot(y, e), -dot(z, e), 1]; };
+const mm = (a, b) => { const o = new Array(16).fill(0); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) for (let k = 0; k < 4; k++) o[j * 4 + i] += a[k * 4 + i] * b[j * 4 + k]; return o; };
+const M = mm(persp(FOV, RW / RH, 0.2, 400), look(EYE, LOOK)), ID = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+gl.viewport(0, 0, RW, RH); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+function draw(arr, t, mat, fd) { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(arr), gl.STATIC_DRAW); const at = (n, s, o) => { const l = gl.getAttribLocation(pr, n); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, s, gl.FLOAT, false, 32, o); }; at('p', 3, 0); at('uv', 2, 12); at('col', 3, 20);
+  gl.uniformMatrix4fv(gl.getUniformLocation(pr, 'm'), false, new Float32Array(mat)); gl.uniform2f(gl.getUniformLocation(pr, 'res'), RW, RH); gl.uniform3fv(gl.getUniformLocation(pr, 'fog'), FOG); gl.uniform2f(gl.getUniformLocation(pr, 'fd'), fd[0], fd[1]); gl.bindTexture(gl.TEXTURE_2D, T[t]); gl.drawArrays(gl.TRIANGLES, 0, arr.length / 8); }
+// sky: three bands, stars, a moon; drawn flat, first
+{ const s = []; const v = (x, y, c) => s.push(x, y, 0, 0, 0, c[0], c[1], c[2]); const band = (y0, y1, c0, c1) => { v(-1, y0, c0); v(1, y0, c0); v(1, y1, c1); v(-1, y0, c0); v(1, y1, c1); v(-1, y1, c1); }; band(0.25, 1, SKY[1], SKY[0]); band(-0.35, 0.25, SKY[2], SKY[1]); band(-1, -0.35, SKY[2], SKY[2]);
+  if (STARS) { for (let i = 0; i < 150; i++) { const x = rr(-1, 1), y = rr(-0.1, 1), k = rr(0.4, 1), w = 1.2 / RW, hh = 1.2 / RH; const c = [k, k, k * 1.1]; v(x - w, y - hh, c); v(x + w, y - hh, c); v(x + w, y + hh, c); v(x - w, y - hh, c); v(x + w, y + hh, c); v(x - w, y + hh, c); } }
+  gl.disable(gl.DEPTH_TEST); draw(s, 'white', ID, [0, 0]);
+  if (MOON) { const m = [], cx = MOON[0], cy = MOON[1], r = MOON[2], asp = RH / RW; for (let i = 0; i < 20; i++) { const a = i / 20 * 6.2832, b = (i + 1) / 20 * 6.2832; m.push(cx, cy, 0, .5, .5, 1, 1, 1, cx + Math.cos(a) * r * asp, cy + Math.sin(a) * r, 0, .5 + Math.cos(a) * .5, .5 + Math.sin(a) * .5, 1, 1, 1, cx + Math.cos(b) * r * asp, cy + Math.sin(b) * r, 0, .5 + Math.cos(b) * .5, .5 + Math.sin(b) * .5, 1, 1, 1); } draw(m, 'moon', ID, [0, 0]); } }
+gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); for (const t in B) draw(B[t], t, M, FOGD);
+{ const o = {}; for (const k in PROJ) { const p = PROJ[k], w = M[3] * p[0] + M[7] * p[1] + M[11] * p[2] + M[15]; o[k] = [Math.round(((M[0] * p[0] + M[4] * p[1] + M[8] * p[2] + M[12]) / w * 0.5 + 0.5) * RW * SC), Math.round((1 - ((M[1] * p[0] + M[5] * p[1] + M[9] * p[2] + M[13]) / w * 0.5 + 0.5)) * RH * SC)]; } document.title = 'ready' + JSON.stringify(o); }
+</script></body></html>

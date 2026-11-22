@@ -10,7 +10,7 @@ const MAINPLATES = PL.laser(316, 978, 1604) +
   PL.plate([[0, 0], [1920, 0], [1920, 96], [1880, 132], [1250, 132], [1214, 104], [706, 104], [670, 132], [40, 132], [0, 96]], 'plate', PL.rivet(22, 22) + PL.rivet(1898, 22) + PL.rivet(690, 22) + PL.rivet(1230, 22) + PL.text(712, 99, 'STRING-R · ALPHA 0.5', 12, '#1a0b33', 0.75)) +
   PL.plate([[0, 156], [276, 156], [316, 196], [316, 1080], [0, 1080]], 'plateH', PL.rivet(20, 176) + PL.rivet(296, 216) + PL.rivet(20, 1060) + PL.rivet(296, 1060)) +
   PL.plate([[352, 1080], [352, 1024], [388, 992], [1920, 992], [1920, 1080]], 'plate', PL.rivet(1898, 1012) + PL.rivet(404, 1012)) + PL.cross(336, 150) + PL.cross(1904, 150);
-const HOMEPLATES = PL.text(60, 60, 'ALPHA 0.6', 22, '#cdbfff', 1) + PL.text(1860, 60, 'A RING SEQUENCER FOR TWO SCREENS', 22, '#cdbfff', 1, 'end');
+const HOMEPLATES = PL.text(60, 60, 'ALPHA 0.7', 22, '#cdbfff', 1) + PL.text(1860, 60, 'A RING SEQUENCER FOR TWO SCREENS', 22, '#cdbfff', 1, 'end');
 
 function build() {
   const app = document.getElementById('app'), A = (style, ...k) => h('div', { class: 'abs', style }, k);
@@ -77,7 +77,7 @@ function chrome() {
 }
 let wasHome = null;
 function render() {
-  if (!S.st) return; const home = sel('home', 1) === 1, ring = !home && rOn(), heart = !home && !ring && hsOn(), mode = home ? 'home' : ring ? 'ring' : heart ? 'heart' : 'main';
+  if (!S.st) return; const home = sel('home', 1) === 1, heart = !home && hsOn(), ring = !home && !heart && rOn(), mode = home ? 'home' : ring ? 'ring' : heart ? 'heart' : 'main';
   if (mode !== wasHome) { wasHome = mode; splash.style.display = home ? 'block' : 'none'; main.style.display = mode === 'main' ? 'block' : 'none'; hsTopShow(heart); rgShow(ring); setPlates(1920, 1080, home ? HOMEPLATES : ring ? '' : heart ? HSPLATES() : MAINPLATES); document.getElementById('dim').style.cssText = home ? 'left:0;right:0;top:30rem;bottom:0;background:linear-gradient(180deg,rgba(10,4,30,0),rgba(10,4,30,.92) 62%)' : 'left:15.8rem;top:5.2rem;right:0;bottom:0'; bgName = ''; if (!home) splashBg(false); if (heart || ring) { document.getElementById('dim').style.cssText = 'display:none'; document.getElementById('bg').style.backgroundImage = 'none'; bgName = 'none'; } }
   if (ring) { rgTopRender(); return; }
   // presses that started on the small screen
@@ -92,7 +92,7 @@ function render() {
   setBg(BGS[v] || 'vista', v === 0 ? 0.42 : 0.5); cur.update(); toolsEl.innerHTML = ''; if (cur.tools) toolsEl.append(...cur.tools());
 }
 function onMeters() {
-  const m = S.m, st = S.st; hsPoll(() => { if (hsOn()) hsTopApply(); }); if (sel('home', 1) === 1) { pulseBg(0.35, false); return; } if (rOn()) return rgTopMeters(); if (hsOn()) { hsTopApply(); return; }
+  const m = S.m, st = S.st; hsPoll(() => { if (hsOn()) hsTopApply(); }); if (sel('home', 1) === 1) { pulseBg(0.35, false); return; } if (hsOn()) { hsTopApply(); return; } if (rOn()) return rgTopMeters();
   const bar = Math.floor(m.tick / BAR) + 1, beat = Math.floor((m.tick % BAR) / 96) + 1, six = Math.floor((m.tick % 96) / STEP) + 1; hd.pos.textContent = bar + '.' + beat + '.' + six;
   hd.lufs.textContent = m.short <= -69 ? '--' : m.short.toFixed(1); hd.mL.set(meterFrac(m.pkL)); hd.mR.set(meterFrac(m.pkR));
   railMeters.forEach((r, i) => r && r.set(meterFrac(m.trk[i] || 0)));
@@ -102,7 +102,7 @@ function onMeters() {
 function onAct(name) {
   if (!S.st) return;
   if (sel('home', 1) === 1) { if (name === 'PLAY' || name === 'A0') { if (!S.st.ring) { SMB.fresh('blank'); sync(true); } setSel('home', 0); } return; }   // START always lands in a ring
-  if (rOn()) return rAct(name);
+  if (rOn() && !hsOn()) return rAct(name);
   if (hsOn()) { if (name === 'PLAY') { HS.doc.play = !HS.doc.play; hsPut(); hsTopApply(); } else if (name === 'L1' || name === 'B') { C('sel hs 0'); sync(); } return; }
   if (document.querySelector('.pop')) { if (name === 'B' || name === 'L1') closePop(); return; }
   if (['PLAY', 'REC', 'TRACK-', 'TRACK+', 'PAT-', 'PAT+'].includes(name)) return transport(name);

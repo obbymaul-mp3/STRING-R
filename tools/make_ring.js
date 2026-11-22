@@ -15,7 +15,7 @@ function song(title, scenes) {
   for (let t = 0; t < 8; t++) for (let sc = 0; sc < 8; sc++) { o.push(`blk add ${t} 1 "SCENE ${sc + 1}"`);
     for (const [st, d = 0, r = 1, c = 100] of ((scenes[sc] || [])[t] || [])) { const p = t < 4 ? 0 : deg(ME[t - 4][2], d); for (let i = 0; i < r; i++) o.push(`n ${t} ${sc} ${st * 24 + i * (24 / r)} ${Math.max(6, 24 / r - (t < 4 ? 0 : 4))} ${p} 0.85${c < 100 ? ' ' + c : ''}`); }
     o.push(`pl add ${t} ${sc} ${sc}`); }
-  o.push('loop 1 0 1', 'm 0.4 0.45 0.5 0.6 0.4 0.5 0.5 0.3 0.15 0.5 0.38 0.8 0 0 0 0', 'ring 1', 'ducksrc 0');
+  o.push('loop 1 0 1', 'm 0.4 0.45 0.5 0.6 0.4 0.5 0.5 0.3 0.15 0.5 0.38 0.8 0 0 0 0', 'ring 1', 'ring 2', 'ducksrc 0');   // ring 2 lays the scenes out eight bars apart
   return o.join('\n') + '\n';
 }
 const four = [0, 4, 8, 12].map(s => [s]), offb = [2, 6, 10, 14].map(s => [s]);

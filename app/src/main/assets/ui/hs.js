@@ -199,6 +199,7 @@ function hsDraw() {
 }
 // ---- send the last four bars into the song as three new tracks of blocks
 function hsSend() {
+  if (rOn()) { if (HT.filled < 64) return toast('LET IT PLAY FOUR BARS FIRST, THEN SEND'); HS.doc.play = false; hsPut(); return rFromHeart(HT.loop, HS.doc.patch); }   // in a ring the groove lands on the stones
   if (HT.filled < 64) return toast('LET IT PLAY FOUR BARS FIRST, THEN SEND'); const p = HS.doc.patch, st = S.st; if (!st) return; if (st.tracks.length > 13) return toast('NO ROOM: THE SONG NEEDS 3 FREE TRACKS');
   mark(); const kitI = { trance: 0, techno: 1, hyperpop: 5, house: 3, garage: 4 }[p.style] || 0, kit = D.KITS[kitI], want = { kick: 0, roll: 1, clap: 2, hat: 3, open: 4, rim: 6 }, padOf = {};
   const td = parseInt(C('trk add 0')); applyKit(td, kit); let free = kit.pads.length;
