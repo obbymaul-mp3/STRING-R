@@ -36,16 +36,36 @@ async def main():
             await pg.wait_for_timeout(450); await pg.screenshot(path=f'/tmp/s_{name}.png'); r = await pg.evaluate(JS); bad=[x for x in r if not x.startswith('(')]; total+=len(bad)
             print(f'--- {name}: {len(bad)} problems  {[x for x in r if x.startswith("(")][0]}'); [print('   ',x) for x in bad[:14]]
         await cmd(top,'sel home 1'); await shot(top,'top_home'); await shot(bot,'bot_home'); await cmd(top,'sel home 0')
-        # a 16-track worst case is checked too
-        for tr in range(5):
-            await cmd(top,f'sel track {tr}'); await cmd(top,f'ed {tr} 0')
-            for i,v in enumerate(['song','notes','sample','files','block','soundv']):
-                if tr>2 and i!=1: continue
-                await cmd(top,f'sel view {i}'); await shot(top,f'top_{v}{tr}')
-            for i,v in enumerate(['sound','fx','mix','input','master','play','ctxsong','ctxblock']):
-                if tr>1 and i not in (0,5): continue
-                await cmd(top,f'sel view {[5,5,0,1,0,1,0,4][i]}'); await top.wait_for_timeout(250); await cmd(bot,f'sel tab {min(i,6)}'); await shot(bot,f'bot_{v}{tr}')
-        if 'worst' in sys.argv:
+        # the ring: every track on every page, a step in hand, the pads as keys, each kind of voice, the song and wave panels
+        worst = 'worst' in sys.argv
+        if worst:
+            for c in ['title "MY VERY LONG SONG NAME 24"','smp 0 "WWWWWWWWWWWWWWWWWWWWWWWW" "/x"','pad 0 0 smp 0','trk type 5 2','trk smp 5 0','bpm 240','qloop 0 1','play','qloop 7 8']+[f'n {t} 0 {s*24+k*6} 6 {0 if t<4 else 61} 0.8 25' for t in (0,5) for s in range(16) for k in range(4)]: await cmd(top,c)
+        for tr in range(8):
+            await cmd(top,f'sel track {tr}'); await cmd(top,'sel view 0'); await cmd(top,'sel rmode 0'); await cmd(top,'sel rhand -1'); await cmd(top,'sel rpage 0'); await shot(top,f'ring_top{tr}'); await shot(bot,f'ring_pads{tr}')
+            if tr in (0,5):
+                await cmd(top,'n %d 0 72 24 %d 0.8 50' % (tr, 0 if tr<4 else 64)); await cmd(top,'sel rhand 3'); await shot(top,f'ring_top_hand{tr}'); await shot(bot,f'ring_pads_hand{tr}')
+                await cmd(top,'sel rmode 1'); await shot(top,f'ring_top_keys{tr}'); await shot(bot,f'ring_keys{tr}'); await cmd(top,'sel rmode 0')
+                for v,nm in ((3,'files'),(2,'wave')): await cmd(top,f'sel view {v}'); await shot(top,f'ring_top_{nm}{tr}')
+                await cmd(top,'sel view 0')
+            for pg,nm in ((1,'sound'),(2,'groove'),(3,'fx'),(4,'master')):
+                if tr not in (0,1,4,5) and pg!=1: continue
+                await cmd(top,f'sel rpage {pg}'); await shot(bot,f'ring_{nm}{tr}')
+                if pg==1 and tr==6:
+                    for ty in (2,3,1): await cmd(top,f'trk type {tr} {ty}'); await shot(bot,f'ring_sound{tr}_type{ty}')
+                    await cmd(top,f'trk type {tr} 2'); await cmd(top,f'p {tr} 22 1'); await shot(bot,f'ring_sound{tr}_grain'); await cmd(top,f'trk type {tr} 1')
+            if tr==0: await shot(top,'ring_top_otherpage')
+        await cmd(top,'sel rpage 0'); await cmd(top,'stop')
+        if 'legacy' in sys.argv:
+            await cmd(top,'ring 0')
+            for tr in range(5):
+                await cmd(top,f'sel track {tr}'); await cmd(top,f'ed {tr} 0')
+                for i,v in enumerate(['song','notes','sample','files','block','soundv']):
+                    if tr>2 and i!=1: continue
+                    await cmd(top,f'sel view {i}'); await shot(top,f'top_{v}{tr}')
+                for i,v in enumerate(['sound','fx','mix','input','master','play','ctxsong','ctxblock']):
+                    if tr>1 and i not in (0,5): continue
+                    await cmd(top,f'sel view {[5,5,0,1,0,1,0,4][i]}'); await top.wait_for_timeout(250); await cmd(bot,f'sel tab {min(i,6)}'); await shot(bot,f'bot_{v}{tr}')
+        if 'legacyworst' in sys.argv:
             for c in ['title "MY VERY LONG SONG NAME 24"','trk name 0 "WWWWWWWWWWWWWWWWWWWWWWWW"','trk name 1 "MMMMMMMMMMMMMMMMMMMMMMMM"','blk name 0 0 "WWWWWWWWWWWWWWWWWWWWWWWW"','blk name 1 0 "MMMMMMMMMMMMMMMMMMMMMMMM"','blk bars 1 0 1','bpm 240'] + ['trk add %d'%(i%4) for i in range(11)]: await cmd(top,c)
             for tr in (0,1,15):
                 await cmd(top,f'sel track {tr}'); await cmd(top,f'ed {tr} 0')

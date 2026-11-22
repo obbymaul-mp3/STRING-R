@@ -52,3 +52,33 @@ button { font: inherit; color: inherit; border: 0; background: none; }
 .pop > .card { padding: 1.2rem; max-height: 92vh; display: flex; flex-direction: column; gap: .8rem; background: linear-gradient(180deg, #26145c, #0e072c); border: .2rem solid #f4e6c4; box-shadow: 0 0 0 .2rem #1a0b33, inset 0 0 0 .2rem #5a3fa8, .4rem .5rem 0 rgba(0, 0, 0, .5); }
 .list .it { min-height: 3.1rem; display: flex; align-items: center; gap: .7rem; padding: 0 .9rem; border-bottom: 1px solid rgba(150, 136, 255, .3); font-size: .85rem; color: #f4e6c4; } .list .it.on { background: linear-gradient(180deg, #fff3c2, #f2c14e 55%, #c98a2e); color: var(--ink); } .list .it .tag { margin-left: auto; font-family: Mono, monospace; font-size: .72rem; letter-spacing: .1rem; white-space: nowrap; }
 input.txt { height: 3.2rem; padding: 0 .8rem; background: var(--lcd); border: .15rem solid #f4e6c4; color: #fff; font: inherit; font-size: 1rem; letter-spacing: .1rem; outline: none; user-select: text; -webkit-user-select: text; touch-action: auto; min-width: 0; }
+
+/* ---- the ring: a dark torch-lit chamber, stone and wood, unfiltered pixels. Sizes here are the sketch's pixels divided by ten. */
+@font-face { font-family: RJ; src: url(Jersey20-Regular.ttf); } @font-face { font-family: RJac; src: url(Jacquard24-Regular.ttf); }
+#rg { position: absolute; inset: 0; display: none; overflow: hidden; background: #030208 url(bg/t_slab.png); background-size: 6.4rem; image-rendering: pixelated; font-family: RJ, monospace; color: #e9d9b0; }
+html.top #rg { background: #030208; }
+#rg .r-old { font-family: Silk, monospace; color: var(--t); image-rendering: auto; }
+.r-px { image-rendering: pixelated; }
+.r-stone { background-image: url(bg/t_stone.png); background-size: 6.4rem; image-rendering: pixelated; border: .3rem solid #0b0716; box-shadow: inset .3rem .3rem 0 rgba(255, 255, 255, .13), inset -.3rem -.3rem 0 rgba(0, 0, 0, .55); }
+.r-slab { background-image: url(bg/t_slab.png); background-size: 6.4rem; image-rendering: pixelated; border: .3rem solid #0b0716; box-shadow: inset .2rem .2rem 0 rgba(255, 255, 255, .09), inset -.2rem -.2rem 0 rgba(0, 0, 0, .6); }
+.r-wood { background-image: url(bg/t_wood.png); background-size: 6.4rem; image-rendering: pixelated; border: .3rem solid #0b0716; box-shadow: inset .2rem .2rem 0 rgba(255, 255, 255, .14), inset -.2rem -.2rem 0 rgba(0, 0, 0, .55); }
+.r-sh { text-shadow: .2rem .2rem 0 #000; } .r-jac { font-family: RJac, serif; }
+.r-lab { font-size: 1.5rem; letter-spacing: .15rem; color: #a996e6; white-space: nowrap; }
+.r-tb { display: flex; align-items: center; justify-content: center; font-size: 1.8rem; letter-spacing: .15rem; color: #e9d9b0; white-space: nowrap; text-shadow: .2rem .2rem 0 #000; }
+.r-tb:active, .r-stone:active { filter: brightness(1.5); }
+.r-tb.on { color: #1a0b06; text-shadow: none; background-image: none; background: linear-gradient(180deg, #ffe9a0, #e8b23c 55%, #a8701e); }
+.r-tb.hot { color: #fff; background-image: none; background: linear-gradient(180deg, #ff8fca, #ff4fa8 50%, #9c1f66); }
+.r-vig { position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 12rem 3rem rgba(0, 0, 0, .75); }
+.r-so { position: absolute; pointer-events: none; }
+.r-rune { position: absolute; left: 50%; top: 0; transform: translateX(-50%); font-size: 1.5rem; white-space: nowrap; color: #fff; text-shadow: .1rem .1rem 0 #000, -.1rem -.1rem 0 #000, .1rem -.1rem 0 #000, -.1rem .1rem 0 #000; }
+@keyframes rbeat { 0% { transform: scale(1.35); opacity: .9; } 100% { transform: scale(1); opacity: 0; } } .r-beat { animation: rbeat .28s steps(4) 1; }
+@keyframes rbob { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(.3rem); } } .r-bob { animation: rbob .7s steps(2) infinite; }
+#rgover { position: absolute; left: 14.6rem; top: 6.4rem; right: 1rem; bottom: 5.2rem; background: rgba(8, 4, 24, .94); border: .3rem solid #0b0716; box-shadow: inset 0 0 0 .2rem #5a3fa8; }
+/* the older panels, when they sit inside the ring, wear stone instead of glass */
+#rg .r-old .btn { background: #1c1730 url(bg/t_slab.png); background-size: 6.4rem; image-rendering: pixelated; border: .2rem solid #0b0716; box-shadow: inset .2rem .2rem 0 rgba(255, 255, 255, .1), inset -.2rem -.2rem 0 rgba(0, 0, 0, .6); color: #e9d9b0; text-shadow: .1rem .1rem 0 #000; }
+#rg .r-old .btn.on, #rg .r-old .btn.off.on { background: linear-gradient(180deg, #ffe9a0, #e8b23c 55%, #a8701e); color: #1a0b06; text-shadow: none; }
+#rg .r-old .btn.hot { background: linear-gradient(180deg, #ff8fca, #ff4fa8 50%, #9c1f66); color: #fff; }
+#rg .r-old .btn.two b { color: #fff; } #rg .r-old .btn.two.on b { color: #1a0b06; }
+#rg .r-old .lcd { background-color: rgba(6, 3, 14, .8); border-color: #0b0716; box-shadow: inset 0 0 0 .15rem #3a2f55; }
+#rg .r-old .list .it.on { background: linear-gradient(180deg, #ffe9a0, #e8b23c 55%, #a8701e); }
+#rgover { background: rgba(5, 3, 12, .95) url(bg/t_slab.png); background-size: 6.4rem; background-blend-mode: multiply; box-shadow: inset 0 0 0 .2rem #3a2f55; }

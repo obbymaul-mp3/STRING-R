@@ -45,7 +45,7 @@ let toastT = 0;
 function toast(t) { const e = document.getElementById('toast'); if (!e) return; e.textContent = t; e.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('show'), 1800); }
 function tick() { if (S.st && sel('fitv', 0) !== FIT.seen) { FIT.seen = sel('fitv', 0); fitApply(); }
   let p; try { p = JSON.parse(SMB.poll()); } catch (e) { return; } S.poll = p;
-  if (p.m) { const [a, b] = p.m.split(';'); const f = a.split(',').map(Number); S.m = { v: f[0], playing: f[1], mode: f[2], tick: f[3], bars: f[4], mom: f[5], short: f[6], integ: f[7], lim: f[8], glue: f[9], pkL: f[10], pkR: f[11], inPk: f[12], recSec: f[13], cpu: f[14], trk: f.slice(15), inStrip: Number(b) };
+  if (p.m) { const [a, b, hc] = p.m.split(';'); const f = a.split(',').map(Number); S.m = { v: f[0], playing: f[1], mode: f[2], tick: f[3], bars: f[4], mom: f[5], short: f[6], integ: f[7], lim: f[8], glue: f[9], pkL: f[10], pkR: f[11], inPk: f[12], recSec: f[13], cpu: f[14], trk: f.slice(15), inStrip: Number(b), heard: Number(hc) || 0 };
     if (S.m.v !== S.v) sync(); }
   CUR.lx = p.lx || 0; CUR.ly = p.ly || 0;
   if (p.acts && p.acts.length) { if (S.lastAct < 0) S.lastAct = p.acts[p.acts.length - 1][0]; for (const [n, name] of p.acts) if (n > S.lastAct) { S.lastAct = n; if ((name === 'A1' || name === 'A0') && CUR.el && (CUR.on || CUR.target)) curPress(name === 'A1'); else { if (CUR.el && CUR.on && ['UP', 'DOWN', 'LEFT', 'RIGHT'].includes(name)) curShow(false); if (window.onAct) onAct(name); } } } else if (S.lastAct < 0) S.lastAct = 0;

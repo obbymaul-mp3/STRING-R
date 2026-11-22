@@ -10,7 +10,7 @@ const MAINPLATES = PL.laser(316, 978, 1604) +
   PL.plate([[0, 0], [1920, 0], [1920, 96], [1880, 132], [1250, 132], [1214, 104], [706, 104], [670, 132], [40, 132], [0, 96]], 'plate', PL.rivet(22, 22) + PL.rivet(1898, 22) + PL.rivet(690, 22) + PL.rivet(1230, 22) + PL.text(712, 99, 'STRING-R · ALPHA 0.5', 12, '#1a0b33', 0.75)) +
   PL.plate([[0, 156], [276, 156], [316, 196], [316, 1080], [0, 1080]], 'plateH', PL.rivet(20, 176) + PL.rivet(296, 216) + PL.rivet(20, 1060) + PL.rivet(296, 1060)) +
   PL.plate([[352, 1080], [352, 1024], [388, 992], [1920, 992], [1920, 1080]], 'plate', PL.rivet(1898, 1012) + PL.rivet(404, 1012)) + PL.cross(336, 150) + PL.cross(1904, 150);
-const HOMEPLATES = PL.text(60, 60, 'ALPHA 0.5', 22, '#cdbfff', 1) + PL.text(1860, 60, 'A MUSIC WORKSTATION FOR TWO SCREENS', 22, '#cdbfff', 1, 'end');
+const HOMEPLATES = PL.text(60, 60, 'ALPHA 0.6', 22, '#cdbfff', 1) + PL.text(1860, 60, 'A RING SEQUENCER FOR TWO SCREENS', 22, '#cdbfff', 1, 'end');
 
 function build() {
   const app = document.getElementById('app'), A = (style, ...k) => h('div', { class: 'abs', style }, k);
@@ -33,10 +33,10 @@ function build() {
     A('left:67rem;top:.9rem;width:26.2rem;height:4.8rem;display:flex;align-items:center;gap:.6rem', tb('◀◀', () => { C('stop'); C('seek 0'); sync(); }, 'Back to start'), hd.play, tb('■', () => { C('stop'); sync(); }, 'Stop'), hd.rec,
       h('div', { class: 'lcd col grow', style: 'height:4.2rem;padding:.5rem .6rem;justify-content:space-between' }, h('div', { class: 'row', style: 'justify-content:space-between' }, lab('LUFS'), hd.lufs), hd.mL, hd.mR)),
     A('left:60.2rem;top:1.3rem;width:6.6rem;height:3.2rem;display:flex;gap:.2rem', hd.undo, hd.redo), rail, body, A('left:21.5rem;top:50.1rem;width:73.4rem;height:3.4rem;display:flex;align-items:center;gap:.35rem', ladder, hd.files, heartTab, toolsEl));
-  splash = h('div', { class: 'abs', style: 'inset:0;display:none', onpointerdown: () => setSel('home', 0) },
+  splash = h('div', { class: 'abs', style: 'inset:0;display:none', onpointerdown: () => { if (!S.st.ring) { SMB.fresh('blank'); sync(true); } setSel('home', 0); } },
     h('div', { class: 'abs col', style: 'left:0;right:0;top:34.6rem;align-items:center;gap:1.5rem' }, h('div', { class: 'logowrap', style: 'font-size:8rem;line-height:9rem' }, h('div', { class: 'mich logoshadow', 'aria-hidden': 'true' }, 'String-R'), h('div', { class: 'mich chrome logo' }, 'String-R')), h('div', { class: 'mono blink', style: 'font-size:1.9rem;letter-spacing:.5rem;color:#fff;text-shadow:.15rem .15rem 0 #1a0b33,-.15rem -.15rem 0 #1a0b33,.15rem -.15rem 0 #1a0b33,-.15rem .15rem 0 #1a0b33' }, '— PRESS START —'),
       h('div', { class: 'mono', style: 'font-size:.9rem;letter-spacing:.3rem;color:#f4e6c4;text-shadow:.1rem .1rem 0 #1a0b33' }, 'CHOOSE A SONG ON THE LOWER SCREEN')));
-  app.append(main, splash); hsTopBuild(app);
+  app.append(main, splash); hsTopBuild(app); rgTopBuild(app);
 }
 function tempoPop() {
   let taps = []; const num = h('div', { class: 'mich', style: 'font-size:3.2rem;width:12rem;text-align:center;color:#fff;text-shadow:.12rem .12rem 0 #0a0420' }, S.st.bpm); const set = (v) => { C('bpm ' + clamp(Math.round(v), 40, 240)); sync(); num.textContent = S.st.bpm; };
@@ -77,8 +77,9 @@ function chrome() {
 }
 let wasHome = null;
 function render() {
-  if (!S.st) return; const home = sel('home', 1) === 1, heart = !home && hsOn(), mode = home ? 'home' : heart ? 'heart' : 'main';
-  if (mode !== wasHome) { wasHome = mode; splash.style.display = home ? 'block' : 'none'; main.style.display = mode === 'main' ? 'block' : 'none'; hsTopShow(heart); setPlates(1920, 1080, home ? HOMEPLATES : heart ? HSPLATES() : MAINPLATES); document.getElementById('dim').style.cssText = home ? 'left:0;right:0;top:30rem;bottom:0;background:linear-gradient(180deg,rgba(10,4,30,0),rgba(10,4,30,.92) 62%)' : 'left:15.8rem;top:5.2rem;right:0;bottom:0'; bgName = ''; if (!home) splashBg(false); if (heart) { document.getElementById('dim').style.cssText = 'display:none'; document.getElementById('bg').style.backgroundImage = 'none'; bgName = 'none'; } }
+  if (!S.st) return; const home = sel('home', 1) === 1, ring = !home && rOn(), heart = !home && !ring && hsOn(), mode = home ? 'home' : ring ? 'ring' : heart ? 'heart' : 'main';
+  if (mode !== wasHome) { wasHome = mode; splash.style.display = home ? 'block' : 'none'; main.style.display = mode === 'main' ? 'block' : 'none'; hsTopShow(heart); rgShow(ring); setPlates(1920, 1080, home ? HOMEPLATES : ring ? '' : heart ? HSPLATES() : MAINPLATES); document.getElementById('dim').style.cssText = home ? 'left:0;right:0;top:30rem;bottom:0;background:linear-gradient(180deg,rgba(10,4,30,0),rgba(10,4,30,.92) 62%)' : 'left:15.8rem;top:5.2rem;right:0;bottom:0'; bgName = ''; if (!home) splashBg(false); if (heart || ring) { document.getElementById('dim').style.cssText = 'display:none'; document.getElementById('bg').style.backgroundImage = 'none'; bgName = 'none'; } }
+  if (ring) { rgTopRender(); return; }
   // presses that started on the small screen
   { const x = sel('xact', 0), first = U.xseen == null; if (x !== U.xseen) { U.xseen = x; if (!first) { const nm = XA[x & 31]; if (nm) { onAct(nm === 'A' ? 'A1' : nm); if (nm === 'A') onAct('A0'); return; } } }
     const q = sel('stepin', 0), f2 = U.sseen == null; if (q !== U.sseen) { U.sseen = q; if (!f2 && !home && !heart) { stepIn(q & 255, true); return; } } }
@@ -91,7 +92,7 @@ function render() {
   setBg(BGS[v] || 'vista', v === 0 ? 0.42 : 0.5); cur.update(); toolsEl.innerHTML = ''; if (cur.tools) toolsEl.append(...cur.tools());
 }
 function onMeters() {
-  const m = S.m, st = S.st; hsPoll(() => { if (hsOn()) hsTopApply(); }); if (sel('home', 1) === 1) { pulseBg(0.35, false); return; } if (hsOn()) { hsTopApply(); return; }
+  const m = S.m, st = S.st; hsPoll(() => { if (hsOn()) hsTopApply(); }); if (sel('home', 1) === 1) { pulseBg(0.35, false); return; } if (rOn()) return rgTopMeters(); if (hsOn()) { hsTopApply(); return; }
   const bar = Math.floor(m.tick / BAR) + 1, beat = Math.floor((m.tick % BAR) / 96) + 1, six = Math.floor((m.tick % 96) / STEP) + 1; hd.pos.textContent = bar + '.' + beat + '.' + six;
   hd.lufs.textContent = m.short <= -69 ? '--' : m.short.toFixed(1); hd.mL.set(meterFrac(m.pkL)); hd.mR.set(meterFrac(m.pkR));
   railMeters.forEach((r, i) => r && r.set(meterFrac(m.trk[i] || 0)));
@@ -100,7 +101,8 @@ function onMeters() {
 }
 function onAct(name) {
   if (!S.st) return;
-  if (sel('home', 1) === 1) { if (name === 'PLAY' || name === 'A0') setSel('home', 0); return; }
+  if (sel('home', 1) === 1) { if (name === 'PLAY' || name === 'A0') { if (!S.st.ring) { SMB.fresh('blank'); sync(true); } setSel('home', 0); } return; }   // START always lands in a ring
+  if (rOn()) return rAct(name);
   if (hsOn()) { if (name === 'PLAY') { HS.doc.play = !HS.doc.play; hsPut(); hsTopApply(); } else if (name === 'L1' || name === 'B') { C('sel hs 0'); sync(); } return; }
   if (document.querySelector('.pop')) { if (name === 'B' || name === 'L1') closePop(); return; }
   if (['PLAY', 'REC', 'TRACK-', 'TRACK+', 'PAT-', 'PAT+'].includes(name)) return transport(name);

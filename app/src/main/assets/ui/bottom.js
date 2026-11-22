@@ -23,12 +23,13 @@ function build() {
     btn('◀', () => transport('TRACK-'), 'sq', 'height:4rem'), h('button', { class: 'lcd col cut', style: 'height:4rem;width:19rem;padding:0 1rem;justify-content:center;gap:.2rem;align-items:flex-start', tap: () => choose('CHOOSE A TRACK', [...S.st.tracks.map((T, i) => ({ label: pad2(i + 1) + ' ' + T.name, on: i === tIdx() })), '+ ADD A TRACK'], (i) => i >= S.st.tracks.length ? addTrackMenu() : setTrack(i), 2, 50) }, hd.kind, hd.name),
     btn('▶', () => transport('TRACK+'), 'sq', 'height:4rem'), h('div', { class: 'grow' }), h('div', { class: 'lcd col', style: 'height:4rem;width:15rem;padding:.5rem .7rem;justify-content:space-between' }, h('div', { class: 'row', style: 'justify-content:space-between' }, lab('THIS TRACK'), hd.cpu), hd.m), btn('■', () => { C('stop'); sync(); }, 'sq', 'font-size:1.2rem;height:4rem;width:4rem'), hd.play, hd.rec),
     body, tabRow);
-  home = A('inset:0;display:none'); app.append(main, home);
+  home = A('inset:0;display:none'); app.append(main, home); rgBotBuild(app);
 }
 function render() {
-  if (!S.st) return; const isHome = sel('home', 1) === 1, heart = !isHome && hsOn(), mode = isHome ? 'home' : heart ? 'heart' : 'main';
-  if (mode !== wasHome) { wasHome = mode; home.style.display = isHome ? 'block' : 'none'; main.style.display = mode === 'main' ? 'block' : 'none'; hsBottomShow(document.getElementById('app'), heart); setPlates(1240, 1080, isHome ? HOMEPLATES : heart ? HSBPLATES() : MAINPLATES); document.getElementById('dim').style.cssText = isHome ? 'inset:0' : 'left:0;right:0;top:5.8rem;bottom:6rem'; curKey = ''; if (isHome) homeView(); }
+  if (!S.st) return; const isHome = sel('home', 1) === 1, ring = !isHome && rOn(), heart = !isHome && !ring && hsOn(), mode = isHome ? 'home' : ring ? 'ring' : heart ? 'heart' : 'main';
+  if (mode !== wasHome) { wasHome = mode; home.style.display = isHome ? 'block' : 'none'; main.style.display = mode === 'main' ? 'block' : 'none'; hsBottomShow(document.getElementById('app'), heart); rgShow(ring); setPlates(1240, 1080, isHome ? HOMEPLATES : ring ? '' : heart ? HSBPLATES() : MAINPLATES); document.getElementById('dim').style.cssText = isHome ? 'inset:0' : 'left:0;right:0;top:5.8rem;bottom:6rem'; curKey = ''; if (isHome) homeView(); }
   if (isHome) { setBg('niche', 0.45); return; }
+  if (ring) { document.getElementById('dim').style.cssText = 'display:none'; rgBotDraw(); return; }
   if (heart) { document.getElementById('dim').style.cssText = 'inset:0'; setBg('hall', 0.6); hsBottomRender(); return; }
   const rg = clamp(sel('rung', 0), 0, 3), pages = PAGES[rg]; if (rg !== lastRung) { lastRung = rg; if (sel('tab', 0) !== pages[0]) return setSel('tab', pages[0]); } if (!pages.includes(sel('tab', 0))) return setSel('tab', pages[0]);
   const st = S.st, T = trk(), tab = sel('tab', 0); fitTxt(hd.name, T ? T.name : 'NO TRACK'); hd.kind.textContent = T ? `TRACK ${pad2(tIdx() + 1)} · ${D.TYPES[T.type]}` : ''; hd.play.textContent = st.playing ? '❚❚' : '▶'; hd.play.classList.toggle('on', !!st.playing); hd.rec.classList.toggle('hot', !!st.rec);
@@ -39,8 +40,8 @@ function render() {
   if (key !== curKey) { curKey = key; body.innerHTML = ''; cur = [soundTab, fxTab, mixTab, inputTab, masterTab, playTab, ctxTab][tab](); body.append(cur.el); }
   setBg(TBG[tab], 0.55); cur.update();
 }
-function onMeters() { const m = S.m; hsPoll(() => { if (hsOn()) hsBottomRender(); }); if (sel('home', 1) === 1) { pulseBg(0.35, false); return; } if (hsOn()) return; hd.m.set(meterFrac(m.trk[tIdx()] || 0)); hd.cpu.textContent = 'CPU ' + Math.round(m.cpu) + '%'; pulseBg(Math.min(1, Math.max(m.pkL, m.pkR) * 1.3), false); if (cur && cur.fast) cur.fast(m); }
-function onAct(name) { if (!S.st || hsOn() || sel('home', 1) === 1) return; const rg = clamp(sel('rung', 0), 0, 3);
+function onMeters() { const m = S.m; hsPoll(() => { if (hsOn()) hsBottomRender(); }); if (sel('home', 1) === 1) { pulseBg(0.35, false); return; } if (rOn()) return rgBotMeters(); if (hsOn()) return; hd.m.set(meterFrac(m.trk[tIdx()] || 0)); hd.cpu.textContent = 'CPU ' + Math.round(m.cpu) + '%'; pulseBg(Math.min(1, Math.max(m.pkL, m.pkR) * 1.3), false); if (cur && cur.fast) cur.fast(m); }
+function onAct(name) { if (!S.st || sel('home', 1) === 1) return; if (rOn()) return rgBotAct(name); if (hsOn()) return; const rg = clamp(sel('rung', 0), 0, 3);
   if (name === 'VIEW') { const pg = PAGES[rg], i = pg.indexOf(sel('tab', 0)); return setSel('tab', pg[(i + 1) % pg.length]); }   // SELECT turns the page
   if (rg === 3) dialAct(name); }
 // on the SOUND rung the d-pad works the dials: left and right pick one, up and down turn it, B puts it back
@@ -72,8 +73,8 @@ function homeView() {
   const fitRow = (name, which) => { const v = h('b', { style: 'width:3.4rem;text-align:center;color:#fff;font-size:.9rem' }, fitGet(which) + '%'), go2 = (d) => { v.textContent = fitSet(which, d) + '%'; }; return h('div', { class: 'row', style: 'gap:.3rem;align-items:center' }, lab(name, 'hi'), h('button', { class: 'btn sm', style: 'width:3rem;padding:0;font-size:1.1rem', 'aria-label': 'Make the ' + name.toLowerCase() + ' picture larger', tap: () => go2(-1) }, '−'), v, h('button', { class: 'btn sm', style: 'width:3rem;padding:0;font-size:1.1rem', 'aria-label': 'Shrink the ' + name.toLowerCase() + ' picture', tap: () => go2(1) }, '+')); };
   home.append(h('div', { class: 'abs row', style: 'left:2rem;top:.5rem;width:58rem;height:2.8rem;gap:1.2rem;align-items:center;justify-content:center' }, lab('CUT OFF AT THE BOTTOM? SHRINK:', 'hi'), fitRow('TOP SCREEN', 'top'), fitRow('THIS SCREEN', 'bottom')),
   home.append(h('div', { class: 'abs col', style: 'left:6rem;top:3.4rem;width:50rem;align-items:center;gap:.4rem' }, h('div', { class: 'mich chrome logo', style: 'font-size:3.4rem;line-height:4rem' }, 'String-R'), h('div', { class: 'mono', style: 'font-size:.8rem;letter-spacing:.5rem;color:#fff' }, 'WHAT ARE WE MAKING TODAY')),
-    h('div', { class: 'abs col', style: 'left:6rem;top:14.5rem;width:50rem;gap:.7rem' }, big('CONTINUE', (S.poll.proj || S.st.title || 'YOUR LAST SONG') + ' · ' + S.st.bars + ' BARS · ' + S.st.bpm + ' BPM', go, 'on'),
-      h('div', { class: 'row', style: 'gap:.7rem' }, h('div', { class: 'grow' }, big('NEW SONG', 'FOUR EMPTY TRACKS', () => { SMB.fresh('blank'); go(); }, '')), h('div', { class: 'grow' }, big('DEMO SONG', 'FIRST LIGHT · 138 BPM TRANCE', () => { SMB.fresh('demo'); go(); }, ''))),
+    h('div', { class: 'abs col', style: 'left:6rem;top:14.5rem;width:50rem;gap:.7rem' }, S.st.ring ? big('CONTINUE', (S.poll.proj || S.st.title || 'YOUR LAST RING') + ' · ' + S.st.bpm + ' BPM', go, 'on') : big('START A NEW RING', 'EIGHT TRACKS · SIXTEEN STONES · EIGHT SCENES', () => { SMB.fresh('blank'); go(); }, 'on'),
+      h('div', { class: 'row', style: 'gap:.7rem' }, h('div', { class: 'grow' }, S.st.ring ? big('NEW RING', 'EIGHT EMPTY TRACKS', () => { SMB.fresh('blank'); go(); }, '') : big('LAST OLD SONG', 'OPENS IN THE OLD VIEW', go, '')), h('div', { class: 'grow' }, big('DEMO RING', 'A LOOP TO PLAY WITH · 138 BPM', () => { SMB.fresh('demo'); go(); }, ''))),
       lab('OPEN A SAVED SONG', 'hi'), list, h('div', { class: 'mono', style: 'font-size:.65rem;letter-spacing:.15rem;color:#f4e6c4;text-align:center' }, (SMB.info() || '').toUpperCase()), h('div', { class: 'mono', style: 'font-size:.55rem;letter-spacing:.05rem;color:#b9a8ff;text-align:center' }, FIT.info || ''))));
 }
 

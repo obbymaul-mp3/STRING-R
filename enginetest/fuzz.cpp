@@ -13,7 +13,7 @@ int main(int argc, char** argv) {
     const int n = 1 + R(12);
     for (int k = 0; k < n; k++) { const int t = R(19) - 1, p = R(34) - 1; b[0] = 0;
       const int bk = R(8) - 1;
-      switch (R(44)) {
+      switch (R(51)) {
         case 0: snprintf(b, sizeof b, "p %d %d %.3f", t, R(40) - 2, r.uni() * 1.4f - 0.2f); break; case 1: snprintf(b, sizeof b, "non %d %d %.2f", t, R(140) - 6, r.uni()); break; case 2: snprintf(b, sizeof b, "noff %d %d", t, R(140) - 6); break;
         case 3: snprintf(b, sizeof b, "n %d %d %d %d %d %.2f", t, bk, R(3400) - 100, R(900) - 50, R(140) - 6, r.uni()); break; case 4: snprintf(b, sizeof b, "nd %d %d %d %d", t, bk, R(3200), R(128)); break;
         case 5: snprintf(b, sizeof b, "trk add %d", R(5)); break; case 6: if (R(6) == 0) snprintf(b, sizeof b, "trk del %d", t); break; case 7: snprintf(b, sizeof b, "trk eng %d %d", t, R(6)); break; case 8: snprintf(b, sizeof b, "trk smp %d %d", t, R(6) - 2); break;
@@ -26,6 +26,8 @@ int main(int argc, char** argv) {
         case 32: snprintf(b, sizeof b, "nudge %d %d %.2f", t, R(40) - 2, r.bi()); break; case 33: snprintf(b, sizeof b, "ref %d %d", R(5) - 1, R(2)); break; case 34: snprintf(b, sizeof b, "sel k%d %d", R(4), R(9)); break; case 35: snprintf(b, sizeof b, "trk type %d %d", t, R(4)); break;
         case 36: snprintf(b, sizeof b, "nshift %d %d %d", t, bk, R(60) - 30); break; case 37: snprintf(b, sizeof b, "metro %d", R(2)); break; case 38: snprintf(b, sizeof b, "nclear %d %d %d", t, bk, R(2)); break;
         case 39: snprintf(b, sizeof b, "blk split %d %d %d", t, bk, R(10) - 1); break; case 40: snprintf(b, sizeof b, "ed %d %d", t, bk); break; case 41: snprintf(b, sizeof b, "pl move %d %d %d", t, R(40) - 2, R(40) - 2); break; case 42: snprintf(b, sizeof b, "pl dup %d %d", t, R(40)); break;
+        case 43: snprintf(b, sizeof b, "qloop %d %d", R(30) - 2, R(40) - 2); break; case 44: snprintf(b, sizeof b, "capture"); break; case 45: snprintf(b, sizeof b, "nin %d %d %.2f", t, R(140) - 6, r.uni()); break; case 46: snprintf(b, sizeof b, "nstep %d %d %d", t, bk, R(1100) - 20); break;
+        case 47: snprintf(b, sizeof b, "ncopy %d %d %d", t, bk, R(8) - 1); break; case 48: snprintf(b, sizeof b, "ducksrc %d", R(20) - 2); break; case 49: snprintf(b, sizeof b, "n %d %d %d %d %d %.2f %d", t, bk, R(3400) - 100, R(60) - 5, R(140) - 6, r.uni(), R(130) - 10); break;
         default: snprintf(b, sizeof b, "loop %d %d %d", R(2), R(30) - 2, R(40) - 2); }
       if (b[0]) { e.exec(b); cmds++; } }
     if (R(300) == 0) { e.recL.assign(48000, 0); e.recR.assign(48000, 0); e.recN = 0; e.recAudio = true; } if (R(200) == 0) e.recAudio = false;
