@@ -26,6 +26,9 @@ int main(int argc, char** argv) {
     if (line == "state") out = e.state(); else if (line == "meters") out = e.meters();
     else if (line.rfind("run ", 0) == 0) { int n = atoi(line.c_str() + 4); while (n > 0) { const int k = std::min(n, 4096); static float il[4096], ir[4096]; static long ph = 0; for (int i = 0; i < k; i++, ph++) { const int note = (ph / 12000) % 4; const float env = std::exp(-float(ph % 12000) / 5000.f), f = 220.f * std::pow(2.f, (note * 3) / 12.f); il[i] = ir[i] = 0.4f * env * std::sin(ph * 6.2831853f * f / 48000.f); } e.process(l, r, k, il, ir); n -= k; } }
     else if (line.rfind("peaks ", 0) == 0) { int id = 0, bins = 0; sscanf(line.c_str() + 6, "%d %d", &id, &bins); out = e.peaks(id, bins); }
+    else if (line.rfind("tone ", 0) == 0) { const int t = atoi(line.c_str() + 5); auto s = std::make_shared<sm::Sample>(); const int n = 96000; s->L.resize(n); s->R.resize(n); s->rate = 48000; s->name = "PLUCK"; s->path = "/x/pluck.wav";
+      for (int i = 0; i < n; i++) { const float tt = i / 48000.f, env = std::exp(-std::fmod(tt, 0.5f) * 5); float v = 0; for (float f : {220.f, 261.63f, 329.63f}) v += std::sin(6.2831853f * f * tt) + 0.4f * std::sin(6.2831853f * 2 * f * tt); s->L[i] = s->R[i] = 0.2f * env * v; }
+      const int id = e.addSample(s); char b[64]; if (t < 4) snprintf(b, sizeof b, "pad %d 0 smp %d", t, id); else { snprintf(b, sizeof b, "trk type %d 2", t); e.exec(b); snprintf(b, sizeof b, "trk smp %d %d", t, id); } e.exec(b); out = std::to_string(id); }
     else if (line.rfind("cmd ", 0) == 0) out = e.exec(line.substr(4));
     for (char& c : out) if (c == '\n') c = '\x01';
     std::cout << out << std::endl;

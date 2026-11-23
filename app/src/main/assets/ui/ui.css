@@ -82,3 +82,12 @@ html.top #rg { background: #030208; }
 #rg .r-old .lcd { background-color: rgba(6, 3, 14, .8); border-color: #0b0716; box-shadow: inset 0 0 0 .15rem #3a2f55; }
 #rg .r-old .list .it.on { background: linear-gradient(180deg, #ffe9a0, #e8b23c 55%, #a8701e); }
 #rgover { background: rgba(5, 3, 12, .95) url(bg/t_slab.png); background-size: 6.4rem; background-blend-mode: multiply; box-shadow: inset 0 0 0 .2rem #3a2f55; }
+
+/* the forge's hammer: at rest it is raised over the anvil; a strike brings it down and throws sparks */
+#rgham { position: absolute; left: 43.4rem; top: 11.6rem; transform-origin: 50% 100%; transform: rotate(38deg); pointer-events: none; }
+@keyframes rstrike { 0% { transform: rotate(38deg); } 30% { transform: rotate(62deg); } 48% { transform: rotate(-14deg); } 58% { transform: rotate(-6deg); } 100% { transform: rotate(38deg); } }
+#rgforge.go #rgham { animation: rstrike .62s steps(9) 1; } #rgforge.busy #rgham { animation: rstrike .62s steps(9) infinite; }
+#rgspark { position: absolute; left: 46.2rem; top: 25rem; width: 0; height: 0; pointer-events: none; }
+#rgspark i { position: absolute; width: .5rem; height: .5rem; background: #ffe9a0; opacity: 0; transform: rotate(var(--a)) translateX(0); }
+@keyframes rspark { 0%, 44% { opacity: 0; transform: rotate(var(--a)) translateX(0); } 48% { opacity: 1; } 100% { opacity: 0; transform: rotate(var(--a)) translateX(7rem); } }
+#rgforge.go #rgspark i { animation: rspark .62s steps(8) 1; } #rgforge.busy #rgspark i { animation: rspark .62s steps(8) infinite; }

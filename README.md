@@ -2,7 +2,7 @@
 
 A pocket ring sequencer for the Thor's two screens, built to sit beside an M-Vave FM-1 (or a KO II, or a microphone) plugged into the USB-C port.
 
-Alpha 0.7. Every push builds an APK; get it under **Releases → latest → StringerMax.apk**, open it on the Thor and install. It has not been run on a real Thor yet: expect things to fix.
+Alpha 0.8. Every push builds an APK; get it under **Releases → latest → StringerMax.apk**, open it on the Thor and install. It has not been run on a real Thor yet: expect things to fix.
 
 ## The ring
 
@@ -15,9 +15,9 @@ STRING-R is a pattern sequencer, not a timeline. The top screen is a chamber wit
 - **Scenes:** L1 / R1 (or the row of eight) change scene at the next bar line. COPY SCENE copies this bar to the next empty scene and takes you there. CHAIN plays the filled scenes one after another.
 - **Your own samples:** SONG · SAMPLES on the top screen, pick a file, pick the track, LOAD. A drum track holds one sample; a voice track plays the sample across the scale. SOUND on the bottom screen has the same door (LOAD MY SAMPLE / MY SAMPLE).
 - **Each voice** can be the Thor's synth, your sample, or **the FM-1** over USB MIDI (SOUND page). With a step in hand, a key on the FM-1 names its note.
-- **The forge** (FORGE page): the top screen becomes the smithy. Choose what the track is made of, load or trim a sample, temper the sound with one tap, and hit the hammer to hear it; the dials are on the bottom screen.
+- **The forge** (FORGE page): Crystallise from Nice Crystal 333. Put a sample on the track, choose what it becomes (the song's key or its own, 16 to 128 steps, depth 1 to 6) and strike: the hammer comes down and the sample becomes a loop in the song's key and tempo, built from one to three layers of grains with their own sequences. It lands on the track, already placed. HAMMER makes a new loop, DEEPER a stranger one, RESHAPE keeps the loop and applies the dials (filter, grain size, attack, body, space, drive, bass, sub, punch, gate). Each strike works from the first sample, not from its own result, and is kept as a file in the takes folder. The other leaf of the page, THE SOUND, is where a track is a synth, a sample or the FM-1.
 - **Heartstring** (♥ ROOM): the chain-reaction groove machine. SEND writes its four bars onto the stones as 64 steps of kick, clap, hat, perc, bass and stab.
-- **The rice bag** (RICE page): the grain engine of Nice Crystal 333. LIVE listens to the FM-1 over USB and keeps the last seconds on a tape; the window (POSITION, LENGTH) picks a slice and grains are thrown from it. Tap to GRAB what was just played, or LOAD a sample. The FM-1's keys play the grains as eight voices. New here: IN TIME (grains per beat, locked to the tempo), IN KEY (random pitch jumps in octaves only), and DUCK to the kick. The top screen shows the tape as a pile of rice, the window in gold and a grain of rice for every grain sounding; drag along it to slide the window.
+- **The rice bag** (RICE page): the grain engine of Nice Crystal 333. LIVE listens to the FM-1 over USB and keeps the last seconds on a tape; the window (POSITION, LENGTH) picks a slice and grains are thrown from it. Tap to GRAB what was just played, or LOAD a sample. The FM-1's keys play the grains as eight voices. New here: IN TIME (grains per beat, locked to the tempo), IN KEY (random pitch jumps in octaves only), and DUCK to the kick. The top screen is the granary: the sound runs out of the great sack along the floor as heaps of rice, the window is roped off in gold, every grain sounding is a grain of rice in the air, and the rice looks finer or coarser with SIZE. Drag along it to slide the window.
 - **GROOVE page:** swing, tempo, key and scale, a level for every track, and the sidechain: DUCK ALL TO KICK, or choose track by track, choose how deep, and choose which track the others duck to.
 - **FX and MASTER pages:** the effects of the selected track, and the master with its loudness meter and export.
 
@@ -43,7 +43,7 @@ How it is stored: a ring song is an ordinary song file. Scene s lives in bars s�
 Plug the Thor into the Mac, copy sample folders into the Thor's `Music` folder, then open SONG · SAMPLES on the top screen. WAV, AIFF, MP3, FLAC, OGG and M4A load.
 
 ## Layout
-- `app/src/main/cpp/engine` — the audio engine (C++): instruments, sequencer, effects, master, and the grain engine (`sm_crystal.h`)
+- `app/src/main/cpp/engine` — the audio engine (C++): instruments, sequencer, effects, master, the grain engine (`sm_crystal.h`) and the forge (`sm_forge.h`)
 - `app/src/main/cpp/native.cpp` — audio in and out (Oboe) and the bridge to the app
 - `app/src/main/java` — the app: screens, buttons, MIDI, files, projects, export
 - `app/src/main/assets/ui` — what the two screens show

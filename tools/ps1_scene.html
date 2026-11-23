@@ -240,6 +240,25 @@ if (SCENE === 'forge') {   // the forge: where a track's sound is made
   brazier(7.2, 2.8, 0); L.pts.push([[7.2, 2.2, 2.8], [1.6, 0.8, 0.35], 7]);
   quad('cloth', [-8.85, 3, 2.6], [-8.85, 3, 0.8], [-8.85, 7, 0.8], [-8.85, 7, 2.6], 1, 2, [1, 1, 1]);
 }
+if (SCENE === 'granary') {   // the rice room: a big sack on the floor of a stone granary, rice spilling from it across the flags
+  EYE = [1.6, 3.4, 11.4]; LOOK = [1.6, 1.7, 0]; CAM = EYE; FOV = 0.95; FOG = [0.04, 0.03, 0.07]; FOGD = [10, 30]; sky([0.01, 0.01, 0.03], [0.02, 0.015, 0.05], [0.03, 0.02, 0.07]);
+  L.amb = [0.17, 0.15, 0.26]; L.dir = [0.2, 1, 0.6]; L.dirc = [0.16, 0.15, 0.3]; L.pts = [[[-5.5, 3.6, 3.4], [1.9, 1.0, 0.45], 9], [[8.6, 3.2, -2.6], [1.5, 0.75, 0.35], 8], [[2, 4.5, 4], [0.5, 0.45, 0.8], 10]];
+  box('block', 1.6, -0.2, 0, 26, 0.2, 18, 5, [0.62, 0.58, 0.8]); box('brick', 1.6, 0, -5.4, 26, 9, 0.6, 0.5, [0.75, 0.72, 0.95]); box('brick', -10.6, 0, 0, 0.6, 9, 18, 0.5, [0.65, 0.63, 0.85]); box('brick', 13.8, 0, 0, 0.6, 9, 18, 0.5, [0.65, 0.63, 0.85]);
+  for (const x of [-6, 1.6, 9.2]) { box('wood', x, 0, -4.9, 0.5, 7.4, 0.5, 2, [0.9, 0.8, 1]); box('wood', x, 7.2, -1, 0.5, 0.5, 9, 1, [0.9, 0.8, 1]); } box('wood', 1.6, 7.7, -4.8, 24, 0.45, 0.5, 5, [0.9, 0.8, 1]);
+  // the great sack, slumped, its neck tied with a pink cord, a heart stamped on its belly
+  const SX = -4.3, SZ = 0.6, tan = [1.25, 1.0, 0.66], tan2 = [1.0, 0.8, 0.52], rice = [1.0, 0.95, 0.8];
+  prism('parch', SX, 0, SZ, 2.15, 2.35, 1.2, 8, 3, tan2); prism('parch', SX, 1.2, SZ, 2.35, 2.0, 1.5, 8, 3, tan); prism('parch', SX, 2.7, SZ, 2.0, 0.75, 0.9, 8, 3, tan); prism('white', SX, 3.6, SZ, 0.8, 0.8, 0.16, 8, 1, [1, 0.3, 0.65], 0.6); prism('parch', SX, 3.76, SZ, 0.75, 1.15, 0.5, 8, 2, tan);
+  heart(SX - 0.2, 2.0, SZ + 2.5, 0.6, 0.14, [1, 0.3, 0.65], 1.4);
+  // the tear at its foot and the rice running out of it
+  box('white', SX + 2.0, 0.25, SZ + 1.2, 0.5, 0.7, 0.5, 1, [0.05, 0.04, 0.08]); prism('white', SX + 2.5, 0, SZ + 1.6, 1.7, 0.05, 0.8, 9, 2, rice); prism('white', SX + 3.7, 0, SZ + 1.5, 1.1, 0.05, 0.32, 8, 2, rice);
+  proj('mouth', [SX + 3.9, 0.05, SZ + 1.5]); proj('end', [10.6, 0.05, SZ + 1.5]); proj('top', [SX + 3.9, 3.2, SZ + 1.5]); proj('bag', [SX, 4.3, SZ]);
+  // smaller sacks, barrels, a scoop, a hanging lamp
+  for (const [x, z, s] of [[-8.6, -3.4, 1], [-7.2, -4.0, 0.85], [11.6, -3.6, 1], [12.4, -2.0, 0.8]]) { prism('parch', x, 0, z, 0.9 * s, 0.85 * s, 1.3 * s, 7, 2, tan2); prism('parch', x, 1.3 * s, z, 0.85 * s, 0.3 * s, 0.5 * s, 7, 1, tan2); }
+  for (const [x, z] of [[6.4, -4.0], [7.9, -3.7], [7.1, -2.6], [-2.6, -4.2]]) { prism('wood', x, 0, z, 0.7, 0.7, 1.5, 8, 2, [1.1, 0.95, 1.1]); prism('iron', x, 1.1, z, 0.73, 0.73, 0.12, 8, 1); prism('iron', x, 0.3, z, 0.73, 0.73, 0.12, 8, 1); }
+  box('wood', 3.2, 0, -4.4, 3.4, 1.0, 1.2, 2, [1, 0.9, 1.1]); prism('white', 3.2, 1.0, -4.4, 1.2, 0.05, 0.5, 8, 1, rice); box('wood', 4.9, 1.0, -4.3, 0.12, 0.9, 0.12, 1); box('iron', 4.9, 1.8, -4.3, 0.5, 0.3, 0.1, 1, [1.4, 1.4, 1.7]);
+  brazier(-3.4, -3.6, 0); brazier(10.2, 1.4, 0); L.pts.push([[-3.4, 2.4, -3.2], [1.6, 0.8, 0.35], 7], [[10.2, 2.4, 1.6], [1.6, 0.8, 0.35], 7]);
+  box('iron', 1.6, 6.2, 1.0, 0.06, 1.3, 0.06, 1); prism('iron', 1.6, 5.7, 1.0, 0.3, 0.42, 0.5, 6, 1, [1.3, 1.3, 1.6]); flame(1.6, 5.8, 1.0, 0.6); L.pts.push([[1.6, 5.4, 1.0], [1.3, 0.8, 0.5], 8]);
+}
 if (SMOOTH) for (const k in T) { gl.bindTexture(gl.TEXTURE_2D, T[k]); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); }
 // ---- draw
 const VS = `attribute vec3 p;attribute vec2 uv;attribute vec3 col;uniform mat4 m;uniform vec2 res;varying vec2 vuv;varying vec3 vc;varying float vd;void main(){vec4 q=m*vec4(p,1.);q.xy=floor(q.xy/q.w*res*.5+.5)/(res*.5)*q.w;gl_Position=q;vuv=uv;vc=col;vd=q.w;}`;

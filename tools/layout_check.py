@@ -51,6 +51,8 @@ async def main():
                 if tr not in (0,1,4,5) and pg!=1: continue
                 await cmd(top,f'sel rpage {pg}'); await shot(bot,f'ring_{nm}{tr}')
                 if pg in (1,4) and tr in (0,5): await shot(top,f'ring_top_{nm}{tr}')
+                if pg==1 and tr in (0,5):
+                    await cmd(top,'sel rfsub 1'); await cmd(top,'fg depth 6'); await cmd(top,'fg bars 8'); await shot(bot,f'ring_hammer{tr}'); await shot(top,f'ring_top_hammer{tr}'); await cmd(top,'sel rfsub 0')
                 if pg==4 and tr==0:
                     for c in ('cry on 1','cry p 15 1','cry sync 1','cry lock 1','cry p 16 1'): await cmd(top,c)
                     await shot(bot,'ring_rice_open'); await shot(top,'ring_top_rice_open'); await cmd(top,'cry mode 0'); await shot(top,'ring_top_rice_sample'); await cmd(top,'cry on 0')

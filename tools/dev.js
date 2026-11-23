@@ -21,8 +21,9 @@ async function call(fn, a) {
   if (fn === 'pad') { const o = JSON.parse(a[0]); if (o.act) pad.acts.push([++pad.seq, o.act]); if ('lx' in o) { pad.lx = o.lx; pad.ly = o.ly; } return ''; }   // tests press buttons and move the stick through this
   if (fn === 'hsGet') return hsDoc; if (fn === 'hsPut') { hsDoc = a[0]; return String(++hsVer); } if (fn === 'kitPads') return '[]';
   if (fn === 'poll') { const now = Date.now(), n = Math.min(48000, Math.round((now - last) * 48)); last = now; if (n > 0) await ask('run ' + n); const m = await ask('meters'); return JSON.stringify({ m, acts: pad.acts, lx: pad.lx, ly: pad.ly, hs: hsVer, notice: '', busy: '', rec, input: 'FM-1', usb: true, mic: true, midi: 'FM-1', proj: 'FIRST LIGHT' }); }
+  if (fn === 'export' && a[0] === 'forge') { await ask('cmd fg run ' + a[1]); return ''; }
   if (fn === 'fresh') { await ask('cmd new'); for (const l of fs.readFileSync(path.join(__dirname, '../app/src/main/assets/' + (a[0] === 'demo' ? 'demo' : 'blank') + '.smx'), 'utf8').split('\n')) if (l) await ask('cmd ' + l); return ''; }
-  if (fn === 'load') { const nm = a[0].split('/').pop().replace(/\.\w+$/, '').toUpperCase(); await ask(`cmd smp 0 "${nm}" "${a[0]}"`); if (a[1].startsWith('pad ')) await ask(`cmd pad ${selTrack} ${a[1].slice(4)} smp 0`); else if (a[1] === 'crystal') { await ask('cmd cry on 1'); } else if (a[1] === 'track') { await ask(`cmd trk smp ${selTrack} 0`); await ask(`cmd trk name ${selTrack} "${nm}"`); } return ''; }   // pretend: the name arrives, the audio does not
+  if (fn === 'load') { if (a[1] === 'crystal') await ask('cmd cry on 1'); else await ask('tone ' + selTrack); return ''; }   // pretend: a short plucked chord stands in for the file
   if (fn === 'browse') return JSON.stringify(fake[a[0]] || { path: a[0], up: '', dirs: [], files: [] });
   if (fn === 'projects') return JSON.stringify([{ n: 'FIRST LIGHT', t: 1 }, { n: 'WAREHOUSE 4AM', t: 2 }, { n: 'GLASS ANGEL', t: 3 }]);
   if (fn === 'rec') { rec = !rec; return ''; }

@@ -231,11 +231,12 @@ object Studio {
     /** "song": the whole song as one WAV. "stems": one WAV per track. "bounce": the block being edited becomes a loop on a new sampler track. */
     fun export(kind: String, trackNames: String) {
         if (busy.isNotEmpty()) return
-        busy = if (kind == "bounce") "BOUNCING" else "EXPORTING"
+        busy = if (kind == "bounce") "BOUNCING" else if (kind == "forge") "FORGING" else "EXPORTING"
         Thread {
             try {
                 val title = safe(project.ifEmpty { "SONG" }); val tmp = File(dir("export"), "render.wav")
-                if (kind == "song") { val ok = Native.render(tmp.absolutePath, 0, 0) > 0 && publish(tmp, "$title ${stamp()}.wav"); say(if (ok) "SAVED IN MUSIC / STRINGERMAX" else "EXPORT FAILED") }
+                if (kind == "forge") { val f = File(takesDir(), "CRYSTAL " + stamp() + ".wav"); val id = Native.render(f.absolutePath, 3, trackNames.toIntOrNull() ?: 0); Native.cmd("bump"); say(if (id > 0) "FORGED · IT IS ON THE TRACK" else "THE FORGE NEEDS A SAMPLE ON THIS TRACK") }
+                else if (kind == "song") { val ok = Native.render(tmp.absolutePath, 0, 0) > 0 && publish(tmp, "$title ${stamp()}.wav"); say(if (ok) "SAVED IN MUSIC / STRINGERMAX" else "EXPORT FAILED") }
                 else if (kind == "stems") { val names = trackNames.split('|'); var n = 0; val when_ = stamp()
                     names.forEachIndexed { t, nm -> if (nm.isNotEmpty()) { busy = "STEM ${t + 1} OF ${names.size}"; if (Native.render(tmp.absolutePath, 2, t) > 0 && publish(tmp, "$title $when_ - ${t + 1} ${safe(nm)}.wav")) n++ } }
                     say("$n STEMS SAVED IN MUSIC / STRINGERMAX") }

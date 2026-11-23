@@ -176,8 +176,9 @@ JNI(jint, recStop)(JNIEnv* env, jobject, jstring path) { ENG(-1); const std::str
     const int bar = int(e->recTick / BAR), off = int(e->recTick - double(bar) * BAR), len = std::max(TPS, int(n / e->tickSamples())), bars = std::max(1, std::min(MAXBARS, (off + len + BAR - 1) / BAR));
     Block B; B.bars = bars; B.name = s->name; T.blocks.push_back(B); e->addNoteB(T.blocks[0], off, std::min(len, bars * BAR - off), 60, 1); e->place(t, bar, 0); e->sel["track"] = t; }
   e->version++; e->edits++; return id; }
-// mode 0 song, 1 the block being edited as a loop (it becomes a sample on a new track), 2 one track of the song. Returns the new sample's number for mode 1, otherwise 1 for success.
+// mode 0 song, 1 the block being edited as a loop (it becomes a sample on a new track), 2 one track of the song, 3 the forge: the sample of track `arg` is crystallised, kept as a file and put back on the track. Returns the new sample's number for mode 1, otherwise 1 for success.
 JNI(jint, render)(JNIEnv* env, jobject, jstring path, jint mode, jint arg) { ENG(0); const std::string p = jstr(env, path); e->offline = true; std::vector<float> L, R; int res = 0;
+  if (mode == 3) { { std::lock_guard<std::mutex> g(e->mx); res = e->forge(arg, p, L, R); } if (res >= 0) Engine::writeWav(p, L, R, int(e->sr)); e->offline = false; return res < 0 ? 0 : res + 1; }
   { std::lock_guard<std::mutex> g(e->mx); if (e->render(mode, arg, L, R) && Engine::writeWav(p, L, R, int(e->sr))) { res = 1;
       if (mode == 1) {   // the bounced block becomes a looping sample on a new track, placed where the block sits in the song
         auto s = std::make_shared<Sample>(); s->L = std::move(L); s->R = std::move(R); s->rate = e->sr; s->name = "BOUNCE " + std::to_string(++bounceCount); s->path = p; Block* src = e->blockAt(e->edT, e->edB); const int bars = src ? src->bars : 1; int bar = 0;
