@@ -259,6 +259,41 @@ if (SCENE === 'granary') {   // the rice room: a big sack on the floor of a ston
   brazier(-3.4, -3.6, 0); brazier(10.2, 1.4, 0); L.pts.push([[-3.4, 2.4, -3.2], [1.6, 0.8, 0.35], 7], [[10.2, 2.4, 1.6], [1.6, 0.8, 0.35], 7]);
   box('iron', 1.6, 6.2, 1.0, 0.06, 1.3, 0.06, 1); prism('iron', 1.6, 5.7, 1.0, 0.3, 0.42, 0.5, 6, 1, [1.3, 1.3, 1.6]); flame(1.6, 5.8, 1.0, 0.6); L.pts.push([[1.6, 5.4, 1.0], [1.3, 0.8, 0.5], 8]);
 }
+if (SCENE === 'walls') {   // 64 steps: the castle's ring wall from above, a torch on every merlon, a tower at each quarter
+  STARS = true; MOON = [0.66, 0.74, 0.12]; EYE = [-1.0, 10.8, 12.9]; LOOK = [-1.0, 0.9, -0.5]; CAM = EYE; FOV = 0.92; FOG = [0.03, 0.03, 0.09]; FOGD = [14, 44]; sky([0.01, 0.01, 0.05], [0.04, 0.03, 0.12], [0.1, 0.06, 0.2]);
+  L.amb = [0.2, 0.19, 0.34]; L.dir = [0.3, 1, 0.45]; L.dirc = [0.26, 0.25, 0.5]; L.pts = [[[0, 2.6, 0], [1.9, 0.6, 1.1], 9]];
+  const RW = 7.7, HW = 2.3, TH = 0.75, P = (a, r, y) => [Math.cos(a) * r, y, Math.sin(a) * r], stone = [1.0, 0.97, 1.2];
+  prism('grass', 0, -0.25, 0, 34, 34, 0.25, 18, 10, [0.5, 0.72, 0.6]); prism('water', 0, 0, 0, 11.0, 11.0, 0.03, 32, 6, [0.7, 0.65, 1.7], 0.6); prism('grass', 0, 0, 0, 9.3, 9.0, 0.09, 32, 5, [0.6, 0.8, 0.65]); prism('cobble', 0, 0.09, 0, RW - TH, RW - TH, 0.04, 32, 4, [0.95, 0.9, 1.1]);
+  for (let i = 0; i < 64; i++) { const a0 = -Math.PI / 2 + (i - 0.5) / 64 * 6.2832, a1 = -Math.PI / 2 + (i + 0.5) / 64 * 6.2832, a = (a0 + a1) / 2, ro = RW, ri = RW - TH, big = i % 4 === 0;
+    quad('brick', P(a0, ro, 0), P(a1, ro, 0), P(a1, ro, HW), P(a0, ro, HW), 0.5, 1.5, stone); quad('brick', P(a1, ri, 0), P(a0, ri, 0), P(a0, ri, HW), P(a1, ri, HW), 0.5, 1.5, [0.8, 0.78, 1]); quad('block', P(a0, ri, HW), P(a1, ri, HW), P(a1, ro, HW), P(a0, ro, HW), 0.5, 0.5, [1.15, 1.1, 1.35]);
+    const m = P(a, ro - TH / 2, HW), mh = big ? 0.75 : 0.5; prism('block', m[0], HW, m[2], 0.27, 0.24, mh, 5, 1, big ? [1.8, 1.6, 1.25] : [1.4, 1.35, 1.65]); prism('iron', m[0], HW + mh, m[2], 0.13, 0.22, 0.14, 5, 1, [1.3, 1.3, 1.6], 0, false);
+    proj('s' + i, [m[0], HW + mh + 0.62, m[2]]); proj('s' + i + 'b', [m[0], HW + mh + 0.1, m[2]]); proj('s' + i + 'r', [m[0] + 0.2, HW + mh + 0.62, m[2]]); }
+  for (let q = 0; q < 4; q++) { const a = -Math.PI / 2 + q * Math.PI / 2 + Math.PI / 64 * 15.5, c = P(a + Math.PI / 4 - Math.PI / 64 * 15.5, RW + 0.7, 0); prism('brick', c[0], 0, c[2], 0.95, 0.85, 3.5, 8, 3, stone); prism('block', c[0], 3.5, c[2], 1.05, 1.05, 0.22, 8, 2, [1.2, 1.15, 1.4]); prism('cloth', c[0], 3.72, c[2], 1.0, 0.02, 1.5, 8, 2, [0.75, 0.7, 1.5]); }
+  box('wood', 0, 0.06, 9.9, 1.5, 0.08, 2.6, 1, [1.1, 0.95, 1.1]); box('white', 0, 0.1, RW + 0.02, 1.3, 1.5, 0.06, 1, [0.05, 0.04, 0.1]);
+  prism('block', 0, 0.13, 0, 1.5, 1.3, 0.3, 8, 2); prism('block', 0, 0.43, 0, 0.9, 0.75, 0.5, 8, 2); heart(0, 2.3, 0, 0.9, 0.28, [1, 0.25, 0.6], 1.5); proj('heart', [0, 2.3, 0]);
+  for (const [x, z] of [[-3.6, -1.2], [3.6, -1.2], [-2.6, 3.4], [2.6, 3.4]]) { brazier(x, z, 0.13); L.pts.push([[x, 2.2, z], [1.6, 0.8, 0.35], 7]); }
+  for (const [x, z, s] of [[-4.6, 1.2, 1], [4.4, 1.6, 0.9], [-1.6, -4.4, 0.8], [2.0, -4.6, 1]]) { prism('wood', x, 0.13, z, 0.5 * s, 0.48 * s, 0.6 * s, 6, 1, [1.25, 1.15, 1.35]); prism('cloth', x, 0.13 + 0.6 * s, z, 0.7 * s, 0.02, 0.6 * s, 6, 1, [1.3, 0.6, 0.9]); }
+  for (let i = 0; i < 70; i++) { const a = rr(0, 6.2832), d = rr(12.4, 26), x = Math.cos(a) * d, z = Math.sin(a) * d * 0.85; if (z > 10.5) continue; treeAt(x, 0, z, rr(2.4, 4.2), [0.5, 0.68, 0.72]); }
+}
+if (SCENE === 'citadel') {   // 128 steps: the citadel on its hill, eight towers of sixteen windows, climbing
+  STARS = true; MOON = [-0.72, 0.8, 0.12]; EYE = [-1.9, 8.4, 24.2]; LOOK = [-1.9, 8.2, 0]; CAM = EYE; FOV = 0.9; FOG = [0.03, 0.02, 0.08]; FOGD = [16, 50]; sky([0.01, 0.01, 0.05], [0.05, 0.03, 0.13], [0.13, 0.07, 0.22]);
+  L.amb = [0.17, 0.16, 0.3]; L.dir = [0.25, 0.6, 1]; L.dirc = [0.24, 0.22, 0.44]; L.pts = [];
+  const hill = (x, z) => 1.3 * Math.exp(-(x * x) / 260 - (z * z) / 40) + 0.3 * Math.sin(x * 0.5 + 1) * Math.cos(z * 0.4);
+  terrain((x, z) => hill(x, z) - 1.3, -34, 34, -14, 20, 50, 26, 'grass', (p) => [0.42, 0.62, 0.55], 0.3);
+  const TH = [9.4, 12.2, 10.6, 14.6, 13.4, 10.6, 12.2, 9.4], roofs = [[1.5, 0.55, 0.85], [0.75, 0.7, 1.5], [1.5, 0.55, 0.85], [1.6, 1.25, 0.6], [0.75, 0.7, 1.5], [1.5, 0.55, 0.85], [0.75, 0.7, 1.5], [1.5, 0.55, 0.85]];
+  box('brick', 0, 0, -1.0, 23.5, 5.2, 1.4, 0.5, [0.85, 0.82, 1.05]); for (let i = 0; i < 26; i++) box('brick', -11.6 + i * 0.93, 5.2, -1.0, 0.5, 0.5, 1.4, 0.5, [0.8, 0.78, 1.0]);
+  for (let t = 0; t < 8; t++) { const x = (t - 3.5) * 2.95, z = t % 2 ? -0.5 : 0.25, hh = TH[t], R0 = 1.22;
+    prism('brick', x, -0.4, z, R0 + 0.12, R0, hh + 0.4, 10, 5, [1.0, 0.96, 1.2]); prism('block', x, hh, z, R0 + 0.25, R0 + 0.25, 0.3, 10, 3, [1.2, 1.15, 1.4]); for (let k = 0; k < 10; k += 2) { const a = k / 10 * 6.2832 + 0.3; box('block', x + Math.cos(a) * (R0 + 0.1), hh + 0.3, z + Math.sin(a) * (R0 + 0.1), 0.34, 0.34, 0.34, 1, [1.2, 1.15, 1.4]); }
+    prism('cloth', x, hh + 0.3, z, R0 + 0.05, 0.02, 2.4, 10, 3, roofs[t]); box('wood', x, hh + 2.6, z, 0.07, 1.0, 0.07, 1); quad('white', [x + 0.03, hh + 3.1, z], [x + 0.8, hh + 3.25, z], [x + 0.8, hh + 3.6, z], [x + 0.03, hh + 3.55, z], 1, 1, [1, 0.3, 0.65], 0.7);
+    const zf = z + R0 + 0.02, sp = (hh - 3.0) / 7;
+    for (let k = 0; k < 16; k++) { const i = t * 16 + k, row = k >> 1, col = k & 1, wx = x + (col ? 0.44 : -0.44), wy = 1.5 + row * sp, big = k % 4 === 0;
+      box('block', wx, wy - 0.07, zf - 0.08, 0.52, 0.72, 0.1, 1, big ? [1.8, 1.6, 1.25] : [1.35, 1.3, 1.55]); box('white', wx, wy, zf - 0.03, 0.34, 0.54, 0.05, 1, [0.06, 0.05, 0.12]);
+      proj('s' + i, [wx, wy + 0.54, zf]); proj('s' + i + 'b', [wx, wy, zf]); proj('s' + i + 'r', [wx + 0.17, wy + 0.54, zf]); } }
+  box('white', 0, 0, -0.28, 1.5, 2.4, 0.06, 1, [0.05, 0.04, 0.1]); prism('block', 0, 2.4, -0.3, 0.95, 0.02, 0.8, 4, 1, [1.3, 1.25, 1.5]);
+  heart(0, 16.6, 0.4, 0.8, 0.24, [1, 0.25, 0.6], 1.5); proj('heart', [0, 16.6, 0.4]);
+  for (const x of [-9.6, -3.4, 3.4, 9.6]) { brazier(x, 3.2, 0); L.pts.push([[x, 2.6, 3.0], [1.7, 0.85, 0.4], 9]); }
+  for (let i = 0; i < 40; i++) { const x = rr(-30, 30), z = rr(-6, 9); if (Math.abs(x) < 13.5 && z < 6) continue; treeAt(x, hill(x, z) - 1.3, z, rr(3, 5.5), [0.45, 0.6, 0.7]); }
+}
 if (SMOOTH) for (const k in T) { gl.bindTexture(gl.TEXTURE_2D, T[k]); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); }
 // ---- draw
 const VS = `attribute vec3 p;attribute vec2 uv;attribute vec3 col;uniform mat4 m;uniform vec2 res;varying vec2 vuv;varying vec3 vc;varying float vd;void main(){vec4 q=m*vec4(p,1.);q.xy=floor(q.xy/q.w*res*.5+.5)/(res*.5)*q.w;gl_Position=q;vuv=uv;vc=col;vd=q.w;}`;

@@ -145,6 +145,7 @@ object Studio {
                 when {
                     target == "ref" -> { Native.setReference(id); say("REFERENCE LOADED") }
                     target.startsWith("pad ") -> { Native.cmd("pad $selTrack ${target.substring(4)} smp $id"); say("ON THE PAD") }
+                    target == "forge" -> { Native.cmd("fg in $id"); say("ON THE ANVIL") }
                     target == "crystal" -> { Native.cmd("cry load $id"); Native.cmd("cry on 1"); say("POURED INTO THE BAG") }
                     target == "track" -> { Native.cmd("trk smp $selTrack $id"); Native.cmd("trk name $selTrack " + q(name)); say("LOADED") }
                     else -> { val t = Native.cmd("trk add 2").toIntOrNull() ?: -1; if (t >= 0) { Native.cmd("trk smp $t $id"); Native.cmd("trk name $t " + q(name)); Native.cmd("blk add $t 4 \"BLOCK 1\""); Native.cmd("n $t 0 0 96 60 0.9"); Native.cmd("pl add $t 0 0"); Native.cmd("ed $t 0"); Native.cmd("sel track $t"); selTrack = t; say("NEW TRACK · ITS BLOCK IS AT BAR 1") } else say("NO ROOM FOR ANOTHER TRACK") }
@@ -235,7 +236,7 @@ object Studio {
         Thread {
             try {
                 val title = safe(project.ifEmpty { "SONG" }); val tmp = File(dir("export"), "render.wav")
-                if (kind == "forge") { val f = File(takesDir(), "CRYSTAL " + stamp() + ".wav"); val id = Native.render(f.absolutePath, 3, trackNames.toIntOrNull() ?: 0); Native.cmd("bump"); say(if (id > 0) "FORGED · IT IS ON THE TRACK" else "THE FORGE NEEDS A SAMPLE ON THIS TRACK") }
+                if (kind == "forge") { val f = File(takesDir(), "CRYSTAL " + stamp() + ".wav"); val id = Native.render(f.absolutePath, 3, trackNames.toIntOrNull() ?: 0); Native.cmd("bump"); say(if (id > 0) "FORGED" else "PUT A SAMPLE ON THE ANVIL FIRST") }
                 else if (kind == "song") { val ok = Native.render(tmp.absolutePath, 0, 0) > 0 && publish(tmp, "$title ${stamp()}.wav"); say(if (ok) "SAVED IN MUSIC / STRINGERMAX" else "EXPORT FAILED") }
                 else if (kind == "stems") { val names = trackNames.split('|'); var n = 0; val when_ = stamp()
                     names.forEachIndexed { t, nm -> if (nm.isNotEmpty()) { busy = "STEM ${t + 1} OF ${names.size}"; if (Native.render(tmp.absolutePath, 2, t) > 0 && publish(tmp, "$title $when_ - ${t + 1} ${safe(nm)}.wav")) n++ } }

@@ -29,7 +29,7 @@ function render() {
   if (!S.st) return; const isHome = sel('home', 1) === 1, heart = !isHome && hsOn(), ring = !isHome && !heart && rOn(), mode = isHome ? 'home' : ring ? 'ring' : heart ? 'heart' : 'main';
   if (mode !== wasHome) { wasHome = mode; home.style.display = isHome ? 'block' : 'none'; main.style.display = mode === 'main' ? 'block' : 'none'; hsBottomShow(document.getElementById('app'), heart); rgShow(ring); setPlates(1240, 1080, isHome ? HOMEPLATES : ring ? '' : heart ? HSBPLATES() : MAINPLATES); document.getElementById('dim').style.cssText = isHome ? 'inset:0' : 'left:0;right:0;top:5.8rem;bottom:6rem'; curKey = ''; if (isHome) homeView(); }
   if (isHome) { setBg('niche', 0.45); return; }
-  if (ring) { document.getElementById('dim').style.cssText = 'display:none'; rgBotDraw(); return; }
+  if (ring) { fitAskOnce(); document.getElementById('dim').style.cssText = 'display:none'; rgBotDraw(); return; }
   if (heart) { document.getElementById('dim').style.cssText = 'inset:0'; setBg('hall', 0.6); hsBottomRender(); return; }
   const rg = clamp(sel('rung', 0), 0, 3), pages = PAGES[rg]; if (rg !== lastRung) { lastRung = rg; if (sel('tab', 0) !== pages[0]) return setSel('tab', pages[0]); } if (!pages.includes(sel('tab', 0))) return setSel('tab', pages[0]);
   const st = S.st, T = trk(), tab = sel('tab', 0); fitTxt(hd.name, T ? T.name : 'NO TRACK'); hd.kind.textContent = T ? `TRACK ${pad2(tIdx() + 1)} · ${D.TYPES[T.type]}` : ''; hd.play.textContent = st.playing ? '❚❚' : '▶'; hd.play.classList.toggle('on', !!st.playing); hd.rec.classList.toggle('hot', !!st.rec);

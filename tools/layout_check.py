@@ -29,7 +29,7 @@ async def main():
         top = await b.new_page(viewport={'width':1920,'height':TH}); bot = await b.new_page(viewport={'width':1240,'height':BH})
         for pg,n in ((top,'top'),(bot,'bottom')):
             pg.on('pageerror', lambda e,n=n: errs.append(n+': '+str(e))); pg.on('console', lambda m,n=n: errs.append(n+' console: '+m.text) if m.type=='error' else None)
-            await pg.goto(f'http://localhost:8377/{n}.html'); await pg.wait_for_timeout(900)
+            await pg.add_init_script("try{localStorage.setItem('smfitAskT','1');localStorage.setItem('smfitAskB','1')}catch(e){}"); await pg.goto(f'http://localhost:8377/{n}.html'); await pg.wait_for_timeout(900)
         async def cmd(pg,c): await pg.evaluate("c=>{C(c);sync()}",c)
         async def shot(pg,name):
             nonlocal total
@@ -47,17 +47,21 @@ async def main():
                 await cmd(top,'sel rmode 1'); await shot(top,f'ring_top_keys{tr}'); await shot(bot,f'ring_keys{tr}'); await cmd(top,'sel rmode 0')
                 for v,nm in ((3,'files'),(2,'wave')): await cmd(top,f'sel view {v}'); await shot(top,f'ring_top_{nm}{tr}')
                 await cmd(top,'sel view 0')
-            for pg,nm in ((1,'forge'),(2,'groove'),(3,'fx'),(4,'rice'),(5,'master')):
+            for pg,nm in ((1,'sound'),(2,'groove'),(3,'fx'),(4,'forge'),(5,'rice'),(6,'master')):
                 if tr not in (0,1,4,5) and pg!=1: continue
+                if pg in (4,5) and tr!=0: continue
                 await cmd(top,f'sel rpage {pg}'); await shot(bot,f'ring_{nm}{tr}')
-                if pg in (1,4) and tr in (0,5): await shot(top,f'ring_top_{nm}{tr}')
-                if pg==1 and tr in (0,5):
-                    await cmd(top,'sel rfsub 1'); await cmd(top,'fg depth 6'); await cmd(top,'fg bars 8'); await shot(bot,f'ring_hammer{tr}'); await shot(top,f'ring_top_hammer{tr}'); await cmd(top,'sel rfsub 0')
-                if pg==4 and tr==0:
+                if pg in (4,5): await shot(top,f'ring_top_{nm}')
+                if pg==4:
+                    await top.evaluate("()=>SMB.load('/x/Pluck.wav','forge')"); await top.wait_for_timeout(200)
+                    for c in ('fg depth 6','fg bars 8','fg run'): await cmd(top,c)
+                    await shot(bot,'ring_forge_struck'); await shot(top,'ring_top_forge_struck'); await cmd(top,'fg play 0')
+                    await cmd(top,'sel rdest 1'); await cmd(top,'sel view 3'); await shot(top,'ring_top_files_forge'); await cmd(top,'sel view 0'); await cmd(top,'sel rdest 0')
+                if pg==5:
                     for c in ('cry on 1','cry p 15 1','cry sync 1','cry lock 1','cry p 16 1'): await cmd(top,c)
                     await shot(bot,'ring_rice_open'); await shot(top,'ring_top_rice_open'); await cmd(top,'cry mode 0'); await shot(top,'ring_top_rice_sample'); await cmd(top,'cry on 0')
                 if pg==1 and tr==6:
-                    for ty in (2,3,1): await cmd(top,f'trk type {tr} {ty}'); await shot(bot,f'ring_sound{tr}_type{ty}'); await shot(top,f'ring_top_forge{tr}_type{ty}')
+                    for ty in (2,3,1): await cmd(top,f'trk type {tr} {ty}'); await shot(bot,f'ring_sound{tr}_type{ty}')
                     await cmd(top,f'trk type {tr} 2'); await cmd(top,f'p {tr} 22 1'); await shot(bot,f'ring_sound{tr}_grain'); await cmd(top,f'trk type {tr} 1')
             if tr in (2,6):
                 await cmd(top,'sel rpage 0')
@@ -66,6 +70,7 @@ async def main():
                 await cmd(top,f'rlen {tr} 0 1'); await cmd(top,'sel rpg 0'); await cmd(top,'sel rhand -1')
             if tr==0: await shot(top,'ring_top_otherpage')
         await cmd(top,'sel rpage 0'); await cmd(top,'stop')
+        for pg,nm in ((top,'top'),(bot,'bot')): await pg.evaluate("()=>{fitPop();document.getElementById('rg').style.visibility='hidden'}"); await shot(pg,f'ring_fitpop_{nm}'); await pg.evaluate("()=>{document.getElementById('fitpop').remove();document.getElementById('rg').style.visibility=''}")
         if 'legacy' in sys.argv:
             await cmd(top,'ring 0')
             for tr in range(5):

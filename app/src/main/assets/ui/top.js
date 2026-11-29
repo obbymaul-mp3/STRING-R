@@ -10,7 +10,7 @@ const MAINPLATES = PL.laser(316, 978, 1604) +
   PL.plate([[0, 0], [1920, 0], [1920, 96], [1880, 132], [1250, 132], [1214, 104], [706, 104], [670, 132], [40, 132], [0, 96]], 'plate', PL.rivet(22, 22) + PL.rivet(1898, 22) + PL.rivet(690, 22) + PL.rivet(1230, 22) + PL.text(712, 99, 'STRING-R · ALPHA 0.5', 12, '#1a0b33', 0.75)) +
   PL.plate([[0, 156], [276, 156], [316, 196], [316, 1080], [0, 1080]], 'plateH', PL.rivet(20, 176) + PL.rivet(296, 216) + PL.rivet(20, 1060) + PL.rivet(296, 1060)) +
   PL.plate([[352, 1080], [352, 1024], [388, 992], [1920, 992], [1920, 1080]], 'plate', PL.rivet(1898, 1012) + PL.rivet(404, 1012)) + PL.cross(336, 150) + PL.cross(1904, 150);
-const HOMEPLATES = PL.text(60, 60, 'ALPHA 0.8', 22, '#cdbfff', 1) + PL.text(1860, 60, 'A RING SEQUENCER FOR TWO SCREENS', 22, '#cdbfff', 1, 'end');
+const HOMEPLATES = PL.text(60, 60, 'ALPHA 0.9', 22, '#cdbfff', 1) + PL.text(1860, 60, 'A RING SEQUENCER FOR TWO SCREENS', 22, '#cdbfff', 1, 'end');
 
 function build() {
   const app = document.getElementById('app'), A = (style, ...k) => h('div', { class: 'abs', style }, k);
@@ -79,7 +79,7 @@ let wasHome = null;
 function render() {
   if (!S.st) return; const home = sel('home', 1) === 1, heart = !home && hsOn(), ring = !home && !heart && rOn(), mode = home ? 'home' : ring ? 'ring' : heart ? 'heart' : 'main';
   if (mode !== wasHome) { wasHome = mode; splash.style.display = home ? 'block' : 'none'; main.style.display = mode === 'main' ? 'block' : 'none'; hsTopShow(heart); rgShow(ring); setPlates(1920, 1080, home ? HOMEPLATES : ring ? '' : heart ? HSPLATES() : MAINPLATES); document.getElementById('dim').style.cssText = home ? 'left:0;right:0;top:30rem;bottom:0;background:linear-gradient(180deg,rgba(10,4,30,0),rgba(10,4,30,.92) 62%)' : 'left:15.8rem;top:5.2rem;right:0;bottom:0'; bgName = ''; if (!home) splashBg(false); if (heart || ring) { document.getElementById('dim').style.cssText = 'display:none'; document.getElementById('bg').style.backgroundImage = 'none'; bgName = 'none'; } }
-  if (ring) { rgTopRender(); return; }
+  if (ring) { fitAskOnce(); rgTopRender(); return; }
   // presses that started on the small screen
   { const x = sel('xact', 0), first = U.xseen == null; if (x !== U.xseen) { U.xseen = x; if (!first) { const nm = XA[x & 31]; if (nm) { onAct(nm === 'A' ? 'A1' : nm); if (nm === 'A') onAct('A0'); return; } } }
     const q = sel('stepin', 0), f2 = U.sseen == null; if (q !== U.sseen) { U.sseen = q; if (!f2 && !home && !heart) { stepIn(q & 255, true); return; } } }

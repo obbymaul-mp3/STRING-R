@@ -64,6 +64,16 @@ function fitApply() {
   H *= 1 - FIT.trim() / 100; const r = Math.max(4, Math.min(W / SW, H / SH));
   de.style.fontSize = r + 'px'; st.style.left = (ox + (W - SW * r) / 2) + 'px'; st.style.top = (oy + (H - SH * r) / 2) + 'px';
 }
+// A screen can hide a strip that Android does not tell us about. This asks the player to look: a gold frame is drawn at the very edge of the picture,
+// and SMALLER shrinks the picture until the whole frame can be seen. Shown once on each screen, and from the FIT button.
+function fitPop() { const st = document.getElementById('stage'), top = document.documentElement.classList.contains('top'), which = top ? 'top' : 'bottom'; if (!st || document.getElementById('fitpop')) return; const val = h('b', { style: 'font-size:2rem;color:#fff;width:8rem;text-align:center' }, '');
+  const show = () => { val.textContent = fitGet(which) + '%'; }, done = () => { try { localStorage.setItem(top ? 'smfitAskT' : 'smfitAskB', '1'); } catch (e) {} el.remove(); };
+  const B = (tx, fn, bg) => h('button', { style: `height:5rem;padding:0 2rem;font-size:2rem;letter-spacing:.15rem;border:.3rem solid #0b0716;background:${bg};color:${bg === '#e8b23c' ? '#1a0b06' : '#fff'}`, onpointerdown: (e) => { e.preventDefault(); e.stopPropagation(); fn(); show(); } }, tx);
+  const el = h('div', { id: 'fitpop', style: 'position:absolute;inset:0;z-index:90;box-shadow:inset 0 0 0 .5rem #e8b23c, inset 0 0 0 .8rem #0b0716;background:rgba(5,3,12,.86);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.6rem;font-family:RJ,monospace;color:#e9d9b0' },
+    h('div', { style: 'font-size:2.6rem;letter-spacing:.2rem;color:#e8b23c' }, 'CAN YOU SEE THE WHOLE GOLD FRAME?'), h('div', { style: 'font-size:1.7rem;letter-spacing:.12rem;text-align:center;line-height:1.5;max-width:52rem' }, 'IF AN EDGE OF IT IS CUT OFF, TAP SMALLER UNTIL ALL FOUR SIDES SHOW. THEN TAP DONE.'),
+    h('div', { style: 'display:flex;align-items:center;gap:1.2rem' }, B('SMALLER', () => fitSet(which, 1), '#3a2f55'), val, B('BIGGER', () => fitSet(which, -1), '#3a2f55')), B('DONE · I SEE ALL OF IT', done, '#e8b23c'));
+  st.append(el); show(); }
+function fitAskOnce() { const top = document.documentElement.classList.contains('top'); let seen = '1'; try { seen = localStorage.getItem(top ? 'smfitAskT' : 'smfitAskB'); } catch (e) {} if (!seen) fitPop(); }
 function SMFIT(vw, vh, l, t, r, b, info) { FIT.vis = { vw, vh, l, t, r, b }; FIT.info = info || ''; fitApply(); }
 function fitSet(which, d) { const k = which === 'top' ? 'smfitT' : 'smfitB'; let v = 0; try { v = parseFloat(localStorage.getItem(k)) || 0; v = clamp(v + d, 0, 25); localStorage.setItem(k, String(v)); } catch (e) {} C('sel fitv ' + ((sel('fitv', 0) + 1) % 1000)); sync(); fitApply(); return v; }
 function fitGet(which) { try { return parseFloat(localStorage.getItem(which === 'top' ? 'smfitT' : 'smfitB')) || 0; } catch (e) { return 0; } }
