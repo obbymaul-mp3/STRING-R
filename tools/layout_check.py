@@ -56,6 +56,8 @@ async def main():
                     await top.evaluate("()=>SMB.load('/x/Pluck.wav','forge')"); await top.wait_for_timeout(200)
                     for c in ('fg depth 6','fg bars 8','fg run'): await cmd(top,c)
                     await shot(bot,'ring_forge_struck'); await shot(top,'ring_top_forge_struck'); await cmd(top,'fg play 0')
+                    for c in ('fg bar 7 0 0.9','fg bar 7 2 -12','fg bar 7 3 0.2','fg bar 7 6 1','fg bar 7 8 1','fg bar 2 8 0','sel rfbar 7'): await cmd(top,c)
+                    await shot(bot,'ring_forge_bar'); await shot(top,'ring_top_forge_bar'); await cmd(top,'sel rfbar -1'); await cmd(top,'fg barclr -1')
                     await cmd(top,'sel rdest 1'); await cmd(top,'sel view 3'); await shot(top,'ring_top_files_forge'); await cmd(top,'sel view 0'); await cmd(top,'sel rdest 0')
                 if pg==5:
                     for c in ('cry on 1','cry p 15 1','cry sync 1','cry lock 1','cry p 16 1'): await cmd(top,c)

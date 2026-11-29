@@ -10,6 +10,9 @@ namespace sm {
 struct ForgeSet {   // what the player has chosen at the forge
   int bars = 2, depth = 1, own = 0, third = 3, gate = 0; uint32_t seed = 1;
   float cut = 0, size = 0, gatk = 0, gbody = 0, space = 1, drive = 1, bass = 0, sub = 0, punch = 0;   // the sculpt dials
+  // one bar of the loop can be given its own settings, which win over whatever the forge rolled for it.
+  // 0 grains, 1 grain size, 2 pitch (semitones), 3 filter, 4 space, 5 drive, 6 reverse, 7 freeze, 8 level. barM has a bit for each one that is set.
+  enum { BARK = 9 }; uint32_t barM[8] = {0, 0, 0, 0, 0, 0, 0, 0}; float barV[8][BARK] = {{0}};
 };
 struct Forge {
   typedef Crystal C;
@@ -129,6 +132,8 @@ struct Forge {
         if (set.cut != 0) cur[C::TONE] = float(cl(cur[C::TONE] + set.cut * 0.45, 0.02, 0.98)); if (set.size != 0) cur[C::SIZE] = float(cl(cur[C::SIZE] + set.size * 0.25, 0, 1)); if (set.gatk != 0) cur[C::ATTACK] = float(cl(cur[C::ATTACK] + set.gatk * 0.6, 0.02, 0.98));
         if (set.gbody != 0) cur[C::SUSTAIN] = float(cl(cur[C::SUSTAIN] + set.gbody * 0.6, 0, 1)); if (set.space != 1) cur[C::SPACE] = float(cl(cur[C::SPACE] * set.space, 0, 1)); if (set.drive != 1) cur[C::DRIVE] = float(cl(cur[C::DRIVE] * set.drive, 0, 1));
         for (int b : ly.reverseBars) if (bl32 >= b * 4 + 2 && bl32 < b * 4 + 4) cur[C::REVERSE] = 1; if (ly.freezeBar >= 0 && bl32 >= ly.freezeBar * 4 && bl32 < ly.freezeBar * 4 + 4) cur[C::FREEZE] = 1;
+        { const int bi = std::max(0, std::min(7, int(bl32 / 4))); const uint32_t bm = set.barM[bi]; if (bm) { const float* bv = set.barV[bi]; if (bm & 1) cur[C::DENSITY] = bv[0]; if (bm & 2) cur[C::SIZE] = bv[1]; if (bm & 4) cur[C::PITCH] = vPitch(c.shift + std::round(bv[2])); if (bm & 8) cur[C::TONE] = bv[3];
+            if (bm & 16) cur[C::SPACE] = bv[4]; if (bm & 32) cur[C::DRIVE] = bv[5]; if (bm & 64) cur[C::REVERSE] = bv[6] > 0.5f ? 1 : 0; if (bm & 128) cur[C::FREEZE] = bv[7] > 0.5f ? 1 : 0; if (bm & 256) cur[C::VOLUME] = vVol(double(cur[C::VOLUME]) * cur[C::VOLUME] * 1.6 * bv[8]); } }
         cur[C::BYPASS] = 0; cur[C::MONITOR] = 0; cur[C::RS] = 0; cur[C::RE] = 1; std::memcpy(e->p, cur, sizeof cur);
         for (const Ev& ev : ly.notes) for (int k = int(b0 / LB); k <= int(b1 / LB); k++) { const double on = k * LB + ev.at, off = on + ev.len; if (on >= b0 && on < b1) e->noteOn(ev.note, ev.vel); if (off >= b0 && off < b1) e->noteOff(ev.note); }
         e->process(bl, br, n, nullptr, nullptr); for (int i = 0; i < n; i++) { stL[pos + i] = bl[i] * ly.gain; stR[pos + i] = br[i] * ly.gain; } }
