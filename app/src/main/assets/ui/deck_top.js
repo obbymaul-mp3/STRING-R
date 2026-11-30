@@ -4,7 +4,7 @@
 document.documentElement.className = 'top deck';
 window.NOCUR = true;
 const CW = 2.2, RH = 2.5, NCOL = 32, GX = 23.6, GY = 6.2;
-const TU = { row: 0, bar: 0, bar0: 0, focus: 0, clip: null, moved: 0, free: false, pops: [], copyLen: 4 };
+const TU = { row: 0, bar: 0, bar0: 0, focus: 0, clip: null, moved: 0, free: false, pops: [], copyLen: 4, trig: '', trigT: 0 };
 let E = {};
 
 function build() {
@@ -17,14 +17,14 @@ function build() {
   E.hint = h('div', { class: 'abs col', style: 'inset:0;align-items:center;justify-content:center;gap:.8rem;pointer-events:none;z-index:5' });
   E.grid = h('div', { class: 'dk-grid', style: `left:${GX}rem;top:${GY}rem;width:${NCOL * CW}rem;height:${DK.ROWS * RH}rem;background-image:linear-gradient(90deg,#3a4a6c 0 .1rem,transparent .1rem),linear-gradient(90deg,#1b2436 0 .06rem,transparent .06rem),linear-gradient(0deg,#1b2436 0 .06rem,transparent .06rem);background-size:${4 * CW}rem 100%,${CW}rem 100%,100% ${RH}rem` }, E.blocks, E.ghost, E.cur, E.head, E.hint);
   const key = (t, c) => h('span', { class: 'dk-key', style: `background:${c}` }, t), leg = (k, c, t) => { const s = h('span', null, t); return [h('div', { class: 'dk-legend' }, key(k, c), s), s]; };
-  const l1 = leg('A', '#9be04e', 'PASTE'), l2 = leg('B', '#ff6b6b', 'DELETE'), l3 = leg('X', '#6f95ff', 'PICK UP'), l4 = leg('Y', '#ffd23c', 'MENU'), l5 = leg('L1 R1', '#d5dbe8', 'RIFF'), l6 = leg('START', '#d5dbe8', 'PLAY'), l7 = leg('SELECT', '#d5dbe8', 'RIFFS'); E.leg = [l1[1], l2[1], l3[1], l4[1], l5[1], l6[1], l7[1]];
+  const l1 = leg('A', '#9be04e', 'PASTE'), l2 = leg('B', '#ff6b6b', 'DELETE'), l3 = leg('X', '#6f95ff', 'PICK UP'), l4 = leg('Y', '#ffd23c', 'MENU'), l5 = leg('L1 R1', '#d5dbe8', 'RIFF'), l8 = leg('L2 R2', '#d5dbe8', '4 BARS'), l6 = leg('START', '#d5dbe8', 'PLAY'), l7 = leg('SELECT', '#d5dbe8', 'RIFFS'); E.leg = [l1[1], l2[1], l3[1], l4[1], l5[1], l6[1], l7[1], l8[1]];
   E.stage = h('div', { class: 'abs', style: 'inset:0' },
     A('lcd', 'left:.8rem;top:.8rem;width:94.4rem;height:4.4rem;display:flex;align-items:stretch;overflow:hidden',
       h('div', { style: 'width:13rem;flex-shrink:0;font-size:2.7rem;letter-spacing:.12rem;color:var(--acc);display:flex;align-items:center;justify-content:center' }, 'STRING-R'), c1[0], c2[0], c3[0], c4[0], c5[0],
       h('div', { class: 'dk-cell grow', style: 'gap:.5rem' }, E.mL, E.mR)),
     A('lcd', `left:.8rem;top:${GY}rem;width:20.2rem;height:41.8rem;overflow:hidden`, h('div', { class: 'row', style: 'height:1.5rem;padding:0 .5rem;justify-content:space-between;background:var(--panel2)' }, h('span', { class: 'dk-h' }, 'RIFFS'), h('span', { class: 'dk-h' }, '16 SLOTS')), E.riffs),
     A('', `left:21.2rem;top:${GY}rem;width:2.4rem`, E.chs), E.grid, E.ruler,
-    A('lcd', 'left:.8rem;top:48.8rem;width:94.4rem;height:4.2rem;display:flex;align-items:center;padding:0 1rem;overflow:hidden', l1[0], l2[0], l3[0], l4[0], l5[0], l6[0], l7[0], E.info));
+    A('lcd', 'left:.8rem;top:48.8rem;width:94.4rem;height:4.2rem;display:flex;align-items:center;padding:0 1rem;overflow:hidden', l1[0], l2[0], l3[0], l4[0], l5[0], l8[0], l6[0], l7[0], E.info));
   app.append(E.stage);
 }
 const under = (row, bar) => { for (let t = 0; t < DK.SLOTS; t++) for (const [b0, bi, r] of dkT(t).pl) if (r === row && bar >= b0 && bar < b0 + dkBars(t, bi)) return { t, bar: b0, b: bi, len: dkBars(t, bi) }; return null; };
@@ -52,7 +52,7 @@ function render() {
   E.ghost.style.cssText = kd && TU.focus === 0 ? `left:${cx}rem;top:${TU.row * RH + .15}rem;width:${glen * CW}rem;height:${RH - .3}rem;background:${dkCol(k)}` : 'display:none';
   const none = !st.tracks.some(T => T.meta[0]); E.hint.innerHTML = ''; if (none && !TU.pops.length) E.hint.append(h('div', { style: 'font-size:2.6rem;letter-spacing:.1rem;color:var(--text)' }, 'NO SAMPLES YET'), h('div', { style: 'font-size:1.7rem;color:var(--dim)' }, 'PRESS  Y  AND CHOOSE  LOAD A SAMPLE'), h('div', { style: 'font-size:1.4rem;color:var(--dim)' }, 'LOOPS ARE MEASURED IN BARS AND MATCHED TO THE SONG\'S TEMPO AND KEY FOR YOU'));
   // what the buttons do right now
-  const u = under(TU.row, TU.bar), L = TU.focus === 0 ? ['PASTE', 'DELETE', u ? 'PICK UP' : 'HEAR RIFF', 'MENU', 'RIFF', st.playing ? 'STOP' : 'PLAY', 'RIFFS'] : [kd ? 'RIFF MENU' : 'LOAD', 'BACK', 'HEAR IT', kd ? 'RIFF MENU' : 'LOAD', 'RIFF', st.playing ? 'STOP' : 'PLAY', 'SONG'];
+  const u = under(TU.row, TU.bar), L = TU.focus === 0 ? ['PASTE', 'DELETE', u ? 'PICK UP' : 'HEAR RIFF', 'MENU', 'RIFF', st.playing ? 'STOP' : 'PLAY', 'RIFFS', '4 BARS'] : [kd ? 'RIFF MENU' : 'LOAD', 'BACK', 'HEAR IT', kd ? 'RIFF MENU' : 'LOAD', 'RIFF', st.playing ? 'STOP' : 'PLAY', 'SONG', '4 RIFFS'];
   E.leg.forEach((e, i) => { e.textContent = L[i]; });
   E.info.textContent = TU.focus === 0 ? `CH ${pad2(TU.row + 1)} · BAR ${TU.bar + 1}` + (u ? ' · ' + dkT(u.t).name : kd ? ' · ' + pad2(k + 1) + ' ' + dkT(k).name : '') : pad2(k + 1) + ' · ' + (kd ? dkT(k).name + ' · ' + (kd === 1 ? 'LOOP' : 'ONE-SHOT') : 'EMPTY SLOT');
   const p = TU.pops[TU.pops.length - 1]; if (p) p.draw(); head();
@@ -75,10 +75,11 @@ function menu(title, items, opt = {}) {
     draw() { const its = p.its = typeof items === 'function' ? items() : items; p.i = clamp(p.i, 0, Math.max(0, its.length - 1)); if (p.i < p.top) p.top = p.i; if (p.i >= p.top + N) p.top = p.i - N + 1; p.top = clamp(p.top, 0, Math.max(0, its.length - N));
       box.innerHTML = ''; box.append(h('div', { class: 't' }, typeof title === 'function' ? title() : title));
       its.slice(p.top, p.top + N).forEach((it, j) => { const on = p.top + j === p.i, r = typeof it.r === 'function' ? it.r() : it.r; box.append(h('div', { class: 'dk-mi' + (on ? ' on' : '') + (it.dim ? ' dim' : '') }, h('span', { class: 'nm' }, it.label), r != null ? h('span', { class: 'r' }, it.adj ? '◀  ' + r + '  ▶' : r) : null)); });
-      const it = its[p.i] || {}; box.append(h('div', { class: 'dk-hint' }, (its.length > N ? `${p.i + 1} OF ${its.length}   ·   ` : '') + (it.adj ? '◀ ▶ CHANGE   ·   ' : '') + (it.fn ? 'A ' + (it.a || 'CHOOSE') + '   ·   ' : '') + (it.x ? 'X ' + (it.xa || 'HEAR') + '   ·   ' : '') + 'B BACK')); },
+      const it = its[p.i] || {}; box.append(h('div', { class: 'dk-hint' }, (its.length > N ? `${p.i + 1} OF ${its.length}   ·   ` : '') + (it.adj ? '◀ ▶ CHANGE   ·   ' + (it.big ? 'L1 R1 BIG STEPS   ·   ' : '') : '') + (it.fn ? 'A ' + (it.a || 'CHOOSE') + '   ·   ' : '') + (it.x ? 'X ' + (it.xa || 'HEAR') + '   ·   ' : '') + 'B BACK')); },
     act(name) { const its = p.its, n = its.length, it = its[p.i]; if (!n) { if (name === 'B' || name === 'Y') popBack(); return; }
       if (name === 'UP') p.i = (p.i - 1 + n) % n; else if (name === 'DOWN') p.i = (p.i + 1) % n;
       else if (name === 'LEFT' || name === 'RIGHT') { if (it.adj) it.adj(name === 'RIGHT' ? 1 : -1); else p.i = clamp(p.i + (name === 'RIGHT' ? 8 : -8), 0, n - 1); }
+      else if (['L1', 'R1', 'L2', 'R2'].includes(name)) { const d = name[0] === 'R' ? 1 : -1; if (it.adj && it.big) it.adj(d, true); else if (!it.adj) p.i = clamp(p.i + d * 8, 0, n - 1); else return; }
       else if (name === 'A1') { if (it.dim) return; if (it.fn) { if (!it.stay) popAll(); it.fn(); const q = popTop(); if (q) q.draw(); else render(); return; } if (it.adj) it.adj(1); }
       else if (name === 'X') { if (it.x) it.x(); return; }
       else if (name === 'B' || name === 'Y') { if (opt.back && name === 'B' && opt.back()) { p.i = 0; p.top = 0; } else return popBack(); }
@@ -117,10 +118,10 @@ function riffMenu(k) {
     else its.push({ label: 'PATTERN', r: DK.VN[dkVar(k)] + '  (STEPS ARE ON THE LOWER SCREEN)', adj: (d) => setSel('dv' + k, dkCycle(dkVar(k), d, DK.VARS)) });
     its.push({ label: 'KEY OF THE SAMPLE', r: dkKeyText(k), adj: (d) => dkKeyCycle(k, d) },
       { label: 'PLAY IT IN', r: m[1] > 0 ? ((m[2] & 1) ? 'ITS OWN KEY' : 'THE SONG KEY, ' + dkSongKey()) : '—', dim: !(m[1] > 0), adj: () => { if (m[1] > 0) dkMeta(k, 2, m[2] ^ 1); } },
-      { label: 'TRANSPOSE', r: (m[3] > 0 ? '+' : '') + m[3] + '   (NOW ' + (sh > 0 ? '+' : '') + sh + ')', adj: (d) => dkMeta(k, 3, clamp(m[3] + d, -24, 24)) });
+      { label: 'TRANSPOSE', r: (m[3] > 0 ? '+' : '') + m[3] + '   (NOW ' + (sh > 0 ? '+' : '') + sh + ')', big: true, adj: (d, big) => dkMeta(k, 3, clamp(m[3] + d * (big ? 12 : 1), -24, 24)) });
     if (kd === 1) its.push({ label: 'SPEED', r: (m[2] & 2) ? 'TAPE: PITCH MOVES WITH TEMPO' : 'STRETCH: PITCH STAYS', adj: () => dkMeta(k, 2, m[2] ^ 2) });
     its.push({ label: 'REVERSE', r: T.P[P.S_REV] > .5 ? 'ON' : 'OFF', adj: () => edit(`p ${k} ${P.S_REV} ${T.P[P.S_REV] > .5 ? 0 : 1}`, 'bump') },
-      { label: 'LEVEL', r: Math.round(T.P[P.VOL] * 100), adj: (d) => edit(`p ${k} ${P.VOL} ${clamp(T.P[P.VOL] + d * 0.05).toFixed(2)}`, 'bump') },
+      { label: 'LEVEL', r: Math.round(T.P[P.VOL] * 100), big: true, adj: (d, big) => edit(`p ${k} ${P.VOL} ${clamp(T.P[P.VOL] + d * (big ? 0.2 : 0.05)).toFixed(2)}`, 'bump') },
       { label: 'MUTE', r: T.mute ? 'ON' : 'OFF', adj: () => { C(`trk mute ${k} ${T.mute ? 0 : 1}`); sync(); } }, { label: 'SOLO', r: T.solo ? 'ON' : 'OFF', adj: () => { C(`trk solo ${k} ${T.solo ? 0 : 1}`); sync(); } },
       { label: 'COLOUR', r: '■ ' + (((m[5] > 0 ? m[5] - 1 : k) % DK.COL.length) + 1), adj: (d) => dkMeta(k, 5, dkCycle((m[5] > 0 ? m[5] - 1 : k) % DK.COL.length, d, DK.COL.length) + 1) },
       { label: 'REPLACE THE SAMPLE', fn: () => files(k) }, { label: 'EMPTY THIS SLOT', fn: () => yesNo('EMPTY SLOT ' + pad2(k + 1) + '? ITS BLOCKS LEAVE THE SONG TOO', 'YES, EMPTY IT', () => { dkHush(); dkClear(k); }), stay: true });
@@ -152,7 +153,7 @@ function mainMenu() {
   menu('MENU', () => { const st = S.st, k = dkSlot(), ll = st.loopOn ? st.loopB - st.loopA : 0; return [
     { label: 'LOAD A SAMPLE', fn: loadNew }, { label: 'THIS RIFF', r: (dkKind(k) ? dkT(k).name : 'EMPTY') + '  ▸', stay: true, fn: () => riffMenu(k) },
     { label: 'PLAY FROM BAR 1', fn: () => dkPlayFrom(0) },
-    { label: 'TEMPO', r: st.bpm, adj: (d) => dkSong('bpm ' + clamp(Math.round(st.bpm) + d, 40, 240)) },
+    { label: 'TEMPO', r: st.bpm, big: true, adj: (d, big) => dkSong('bpm ' + clamp(Math.round(st.bpm) + d * (big ? 10 : 1), 40, 240)) },
     { label: 'KEY', r: D.NOTES[st.key], adj: (d) => dkSong(`key ${dkCycle(st.key, d, 12)} ${st.scale === 0 ? 0 : 1}`) },
     { label: 'MAJOR OR MINOR', r: st.scale === 0 ? 'MAJOR' : 'MINOR', adj: () => dkSong(`key ${st.key} ${st.scale === 0 ? 1 : 0}`) },
     { label: 'SWING', r: Math.round(st.swing * 100) + '%', adj: (d) => edit('swing ' + clamp(st.swing + d * 0.05).toFixed(2)) },
@@ -177,6 +178,7 @@ function onAct(name) {
   if (!S.st || !dkOn()) return; TU.moved = Date.now(); TU.free = false;
   if (FIT.pop) { if (name === 'DOWN') FIT.pop.nudge(1); else if (name === 'UP') FIT.pop.nudge(-1); else if (name === 'A1' || name === 'B') FIT.pop.done(); return; }
   if (name === 'A0') return;
+  if (name === 'L2' || name === 'R2') { const now = Date.now(); if (TU.trig === name && now - TU.trigT < 60) return; TU.trig = name; TU.trigT = now; }   // a trigger can arrive as a button and as an axis
   const st = S.st, k = dkSlot();
   if (name === 'PLAY') { if (st.playing) { C('stop'); if (st.mode) C('mode 0'); } else { dkHush(); if (st.mode) C('mode 0'); C('seek ' + (TU.pops.length ? Math.floor((S.m ? S.m.tick : 0) / BAR) : TU.bar)); C('play'); } return sync(); }
   const p = popTop(); if (p) return p.act(name);
@@ -185,6 +187,7 @@ function onAct(name) {
   if (name === 'REC') { const e = songEnd(); TU.bar = TU.bar === 0 ? Math.min(998, e) : 0; return render(); }
   if (TU.focus === 1) {
     if (name === 'UP' || name === 'DOWN') return pickSlot(dkCycle(k, name === 'DOWN' ? 1 : -1, DK.SLOTS));
+    if (name === 'L2' || name === 'R2') return pickSlot(clamp(k + (name === 'R2' ? 4 : -4), 0, DK.SLOTS - 1));
     if (name === 'RIGHT' || name === 'B') { TU.focus = 0; return render(); }
     if (name === 'A1' || name === 'Y') return riffMenu(k);
     if (name === 'X') return dkHear(k);
@@ -192,6 +195,7 @@ function onAct(name) {
   }
   if (name === 'UP') TU.row = Math.max(0, TU.row - 1); else if (name === 'DOWN') TU.row = Math.min(DK.ROWS - 1, TU.row + 1);
   else if (name === 'LEFT') { if (TU.bar === 0) TU.focus = 1; else TU.bar--; } else if (name === 'RIGHT') TU.bar = Math.min(998, TU.bar + 1);
+  else if (name === 'L2') TU.bar = Math.max(0, (Math.ceil(TU.bar / 4) - 1) * 4); else if (name === 'R2') TU.bar = Math.min(996, (Math.floor(TU.bar / 4) + 1) * 4);
   else if (name === 'A1') return paste();
   else if (name === 'B') { const u = under(TU.row, TU.bar); if (u) { TU.bar = u.bar; return edit(`pl del ${u.t} ${u.bar}`); } if (TU.bar > 0) TU.bar--; }
   else if (name === 'X') { const u = under(TU.row, TU.bar); if (u) { C('sel track ' + u.t); if (dkKind(u.t) === 2) C(`sel dv${u.t} ${u.b}`); TU.bar = u.bar; return sync(); } return dkHear(k); }

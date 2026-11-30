@@ -20,9 +20,9 @@ The earlier app (the Ring, the forge, the rice room) ends at commit `5983ef6`.
 | SELECT | between the song and the riff list | the same |
 | Left stick click | cursor to bar 1, or to the end of the song | |
 | Right stick click | undo | |
-| L2 / R2 | hold for a filter sweep / a stutter over the whole song (live only) | |
+| L2 / R2 | four bars back / on | four riffs up / down |
 
-**The menu (Y)** is worked with the d-pad: ▲▼ to move, ◀▶ to change a value, A to choose, B to go back. It holds: load a sample, this riff's settings, play from bar 1, tempo, key, major or minor, swing, loop from the cursor (1 to 16 bars), metronome, bars (copy, paste, insert, remove, clear a channel), undo and redo, the song (save, open, new, export) and fitting the picture to the screen.
+**The menu (Y)** is worked with the d-pad: ▲▼ to move, ◀▶ to change a value (L1 R1 change tempo, transpose and level in big steps), A to choose, B to go back. It holds: load a sample, this riff's settings, play from bar 1, tempo, key, major or minor, swing, loop from the cursor (1 to 16 bars), metronome, bars (copy, paste, insert, remove, clear a channel), undo and redo, the song (save, open, new, export) and fitting the picture to the screen.
 
 **Loading a sample:** Y → LOAD A SAMPLE. Folders open with A, B goes back up, X plays the file under the bar, A loads it. It goes into the chosen slot if that is empty, otherwise into the first empty one. There are 16 slots. A folder of **starter sounds** (loops at 130 BPM in A minor and a few one-shots, all made for this app) comes with it.
 

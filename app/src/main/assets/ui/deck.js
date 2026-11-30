@@ -93,11 +93,12 @@ function dkAnalyse(k) {
   for (let i = 0; i < 12; i++) cmds.push(`trk meta ${k} ${6 + i} ${Math.round(ch[i])}`);
   if (keyed && !sel('keyset', 0) && dkEmptySong() && !S.st.tracks.some((X, i) => i !== k && X.meta[1] > 0)) { cmds.push(`key ${key % 12} ${key >= 12 ? 1 : 0}`); said.push('KEY ' + dkKeyName(key)); }
   for (const c of cmds) C(c); sync(); for (const c of dkTuneAll()) C(c); C('bump'); sync();
-  toast((kind === 1 ? bars + (bars > 1 ? ' BARS' : ' BAR') : 'ONE-SHOT') + (keyed ? ' · ' + dkKeyName(dkKeyOf(k)) : '') + (said.length ? ' · SONG: ' + said.join(', ') : ''));
+  const msg = sm.name + ' · ' + (kind === 1 ? bars + (bars > 1 ? ' BARS' : ' BAR') : 'ONE-SHOT') + (keyed ? ' · ' + dkKeyName(dkKeyOf(k)) : '') + (said.length ? ' · SONG: ' + said.join(', ') : '');
+  setTimeout(() => toast(msg), 350);   // after the app's own LOADED notice, so this is the one that stays
 }
 function dkWatch() { for (let k = 0; k < DK.SLOTS; k++) { const T = dkT(k); if (T.smp >= 0 && T.meta[4] !== T.smp + 1 && dkSmp(k)) { dkAnalyse(k); return true; } } return false; }
 // a song from the old app, or nothing at all: start a clean deck
-function dkEnsure() { if (!S.st || dkOn()) return true; if (dkEnsure.t && Date.now() - dkEnsure.t < 1500) return false; dkEnsure.t = Date.now(); SMB.fresh('blank'); sync(true); return dkOn(); }
+function dkEnsure() { if (!S.st || dkOn()) return true; if (dkEnsure.t && Date.now() - dkEnsure.t < 1500) return false; dkEnsure.t = Date.now(); const old = S.st.tracks.length > 0; SMB.fresh('blank'); sync(true); if (old) setTimeout(() => toast('THAT SONG WAS MADE IN THE OLD APP · A NEW ONE HAS BEEN STARTED'), 400); return dkOn(); }
 function dkClear(k) { const o = [`pl clear ${k}`, `trk smp ${k} -1`, `trk name ${k} "EMPTY"`, `trk mute ${k} 0`, `trk solo ${k} 0`]; for (let i = 0; i < 18; i++) o.push(`trk meta ${k} ${i} 0`); for (let b = 0; b < DK.VARS; b++) o.push(`blk bars ${k} ${b} 1`, `nclear ${k} ${b} 0`); edit(o); }
 // hear a riff on its own
 let dkHearT = 0, dkHearK = -1;

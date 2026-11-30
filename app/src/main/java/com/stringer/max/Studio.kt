@@ -339,8 +339,8 @@ object Studio {
             KeyEvent.KEYCODE_BUTTON_R1 -> if (first) act("R1")        // next riff
             KeyEvent.KEYCODE_BUTTON_THUMBL -> if (first) act("REC")
             KeyEvent.KEYCODE_BUTTON_THUMBR -> if (first) { Native.cmd("undo"); say("UNDO") }
-            KeyEvent.KEYCODE_BUTTON_L2 -> { if (first) Native.cmd("perf 0 0.22") else if (!down) Native.cmd("perf 0 0.5") }
-            KeyEvent.KEYCODE_BUTTON_R2 -> { if (first) Native.cmd("perf 1 1") else if (!down) Native.cmd("perf 1 0") }
+            KeyEvent.KEYCODE_BUTTON_L2 -> if (first) act("L2")        // four bars back
+            KeyEvent.KEYCODE_BUTTON_R2 -> if (first) act("R2")        // four bars on
             KeyEvent.KEYCODE_DPAD_LEFT -> if (down) act("LEFT")
             KeyEvent.KEYCODE_DPAD_RIGHT -> if (down) act("RIGHT")
             KeyEvent.KEYCODE_DPAD_UP -> if (down) act("UP")
@@ -355,8 +355,8 @@ object Studio {
         fun dz(v: Float) = if (abs(v) < 0.2f) 0f else v
         lx = dz(e.getAxisValue(MotionEvent.AXIS_X)); ly = dz(e.getAxisValue(MotionEvent.AXIS_Y)); rx = dz(e.getAxisValue(MotionEvent.AXIS_Z)); ry = dz(e.getAxisValue(MotionEvent.AXIS_RZ))
         val lt = max(e.getAxisValue(MotionEvent.AXIS_LTRIGGER), e.getAxisValue(MotionEvent.AXIS_BRAKE)); val rt = max(e.getAxisValue(MotionEvent.AXIS_RTRIGGER), e.getAxisValue(MotionEvent.AXIS_GAS))
-        if (lt > 0.08f) { trigL = true; Native.cmd("perf 0 ${0.5f - lt * 0.34f}") } else if (trigL) { trigL = false; Native.cmd("perf 0 0.5") }
-        if (rt > 0.5f && !trigR) { trigR = true; Native.cmd("perf 1 1") } else if (rt < 0.3f && trigR) { trigR = false; Native.cmd("perf 1 0") }
+        if (lt > 0.5f && !trigL) { trigL = true; act("L2") } else if (lt < 0.3f && trigL) trigL = false
+        if (rt > 0.5f && !trigR) { trigR = true; act("R2") } else if (rt < 0.3f && trigR) trigR = false
         val hx = Math.round(e.getAxisValue(MotionEvent.AXIS_HAT_X)); val hy = Math.round(e.getAxisValue(MotionEvent.AXIS_HAT_Y))
         if (hx != hatX) { hatX = hx; if (hx != 0) act(if (hx > 0) "RIGHT" else "LEFT") }
         if (hy != hatY) { hatY = hy; if (hy != 0) act(if (hy > 0) "DOWN" else "UP") }

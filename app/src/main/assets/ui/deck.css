@@ -44,7 +44,7 @@ input.txt { height: 3.6rem; padding: 0 .8rem; background: #000; border: .12rem s
 .dk-num { position: absolute; top: 0; height: 1.8rem; line-height: 1.8rem; font-size: 1.1rem; text-align: center; color: #5d6c8c; } .dk-num.b4 { color: var(--text); } .dk-num.lp { background: #173a44; color: var(--acc); }
 .dk-ch { height: 2.5rem; line-height: 2.5rem; font-size: 1.15rem; text-align: center; color: #5d6c8c; } .dk-ch.on { color: var(--acc); }
 .dk-key { display: inline-flex; align-items: center; justify-content: center; min-width: 2rem; height: 2rem; padding: 0 .4rem; margin-right: .4rem; border-radius: 1rem; font-size: 1.25rem; color: var(--ink); }
-.dk-legend { display: flex; align-items: center; font-size: 1.35rem; letter-spacing: .04rem; color: var(--text); white-space: nowrap; margin-right: 1.3rem; }
+.dk-legend { display: flex; align-items: center; font-size: 1.3rem; letter-spacing: .03rem; color: var(--text); white-space: nowrap; margin-right: 1rem; flex-shrink: 0; }
 .dk-pop { position: absolute; inset: 0; z-index: 40; background: rgba(4, 6, 10, .8); display: flex; align-items: center; justify-content: center; }
 .dk-menu { background: var(--panel); border: .15rem solid var(--acc); padding: .8rem; display: flex; flex-direction: column; gap: .3rem; box-shadow: .5rem .5rem 0 rgba(0, 0, 0, .6); }
 .dk-menu .t { font-size: 1.7rem; letter-spacing: .12rem; color: var(--acc); padding: 0 .6rem .4rem; white-space: nowrap; overflow: hidden; }
@@ -62,3 +62,4 @@ input.txt { height: 3.6rem; padding: 0 .8rem; background: #000; border: .12rem s
 .dk-step.b { border-color: var(--line2); } .dk-step.on { color: var(--ink); } .dk-step.pick { outline: .22rem solid #fff; outline-offset: -.3rem; } .dk-step.now { box-shadow: inset 0 -.5rem 0 #fff; }
 .dk-it { min-height: 3.4rem; display: flex; align-items: center; gap: .7rem; padding: 0 .9rem; border-bottom: .06rem solid var(--line); font-size: 1.4rem; color: var(--text); white-space: nowrap; overflow: hidden; } .dk-it.on { background: var(--acc); color: var(--ink); } .dk-it .tag { margin-left: auto; font-size: 1.1rem; color: var(--dim); } .dk-it.on .tag { color: var(--ink); }
 .dk-h { font-size: 1.2rem; letter-spacing: .1rem; color: var(--dim); white-space: nowrap; }
+.dk-riff .chip { outline: .08rem solid rgba(0, 0, 0, .6); }
