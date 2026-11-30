@@ -82,7 +82,7 @@ function menu(title, items, opt = {}) {
       else if (['L1', 'R1', 'L2', 'R2'].includes(name)) { const d = name[0] === 'R' ? 1 : -1; if (it.adj && it.big) it.adj(d, true); else if (!it.adj) p.i = clamp(p.i + d * 8, 0, n - 1); else return; }
       else if (name === 'A1') { if (it.dim) return; if (it.fn) { if (!it.stay) popAll(); it.fn(); const q = popTop(); if (q) q.draw(); else render(); return; } if (it.adj) it.adj(1); }
       else if (name === 'X') { if (it.x) it.x(); return; }
-      else if (name === 'B' || name === 'Y') { if (opt.back && name === 'B' && opt.back()) { p.i = 0; p.top = 0; } else return popBack(); }
+      else if (name === 'B' || name === 'Y') { const r = opt.back && name === 'B' ? opt.back() : false; if (r === false) return popBack(); p.i = r; p.top = 0; }
       else return;
       if (popTop() === p) p.draw(); } };
   TU.pops.push(p); E.stage.append(el); p.draw(); return p;
@@ -94,15 +94,16 @@ function files(k) {
   let path = ''; try { path = localStorage.getItem('dkpath') || ''; } catch (e) {} let L = null;
   const go = (p) => { path = p; try { L = JSON.parse(SMB.browse(p)); } catch (e) { L = null; } if (!L) L = { path: p, up: '', dirs: [], files: [] }; try { localStorage.setItem('dkpath', p); } catch (e) {} };
   go(path); if (path && !L.dirs.length && !L.files.length) go('');
+  const first = () => (L.path && L.dirs.length + L.files.length ? 1 : 0);   // inside a folder the bar starts on the first thing in it, not on the way back
   const load = (f) => { C('pre'); C('sel track ' + k); SMB.load(f.p, 'track'); TU.focus = 0; sync(); setTimeout(() => sync(true), 800); setTimeout(() => sync(true), 2500); };
   menu(() => 'LOAD INTO SLOT ' + pad2(k + 1) + '  ·  ' + (L.path ? L.path.split('/').slice(-2).join(' / ').toUpperCase() : 'THIS DEVICE'), () => {
-    const its = []; if (L.path) its.push({ label: '◂  BACK UP A FOLDER', fn: () => go(L.up || ''), stay: true, a: 'OPEN' });
-    for (const d of L.dirs) its.push({ label: '▸  ' + d.n, fn: () => { go(d.p); const p = popTop(); p.i = 0; p.top = 0; }, stay: true, a: 'OPEN' });
+    const its = []; if (L.path) its.push({ label: '◂  BACK UP A FOLDER', fn: () => { go(L.up || ''); const p = popTop(); p.i = first(); p.top = 0; }, stay: true, a: 'OPEN' });
+    for (const d of L.dirs) its.push({ label: '▸  ' + d.n, fn: () => { go(d.p); const p = popTop(); p.i = first(); p.top = 0; }, stay: true, a: 'OPEN' });
     for (const f of L.files) its.push({ label: '♪  ' + f.n, r: f.k > 1024 ? (f.k / 1024).toFixed(1) + ' MB' : f.k + ' KB', fn: () => load(f), a: 'LOAD', x: () => SMB.preview(f.p) });
     if (L.path && L.denied) its.push({ label: 'ALLOW STRING-R TO SEE YOUR FILES', fn: () => SMB.storage(), stay: true });
     else if (L.path && !L.dirs.length && !L.files.length) its.push({ label: 'NO SOUND FILES IN THIS FOLDER', dim: true });
     if (!L.path) its.push({ label: 'USE THE ANDROID FILE PICKER (NEEDS A FINGER)', fn: () => { C('sel track ' + k); SMB.pick('track'); } });
-    return its; }, { w: 62, n: 13, back: () => { C('pre'); if (!L.path) return false; go(L.up || ''); return true; } });
+    return its; }, { w: 62, n: 13, i: first(), back: () => { C('pre'); if (!L.path) return false; go(L.up || ''); return first(); } });
 }
 function loadNew() { let k = dkSlot(); if (dkKind(k)) { k = S.st.tracks.findIndex((T, i) => i < DK.SLOTS && !T.meta[0]); if (k < 0) return toast('ALL 16 SLOTS ARE FULL · EMPTY ONE FIRST'); } C('sel track ' + k); sync(); files(k); }
 
