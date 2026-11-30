@@ -21,7 +21,7 @@ struct Lane { int param; std::vector<float> v; };
 struct Clip { std::vector<Note> notes; std::vector<Lane> lanes; };
 // a block is a few bars of notes belonging to one track; a placement puts a block at a bar of the song
 struct Block { std::string name = "BLOCK"; int bars = 1; Clip c; int len() const { return bars * BAR; } };
-struct Place { int bar, b; };
+struct Place { int bar, b, row = 0; };   // row: which channel of the song grid it is drawn on (the deck); it does not change the sound
 
 // one channel of the mixer: tuning, drive, crush, filters, EQ, level, pan
 struct Strip {
@@ -44,7 +44,7 @@ struct Strip {
 };
 
 struct Track {
-  int type = T_SYNTH, eng = 0, smp = -1, midiCh = 0; std::string name = "TRACK"; bool mute = false, solo = false; float P[NP], Pe[NP]; Pad pads[NPADS]; std::vector<Block> blocks; std::vector<Place> pl;
+  int type = T_SYNTH, eng = 0, smp = -1, midiCh = 0; std::string name = "TRACK"; bool mute = false, solo = false; int meta[18] = {0}; float P[NP], Pe[NP]; Pad pads[NPADS]; std::vector<Block> blocks; std::vector<Place> pl;
   Strip strip; SynthVoice sv[8]; DrumVoice dv[NPADS]; SampVoice pv[8]; uint32_t order = 0; float lfo = 0, kickEnv = 0, lastHz = 0; int vowelSeq = 0, arpIdx = 0;
   std::unique_ptr<Reverb> rum; SVF rumLp; struct MN { int pitch, left; }; std::vector<MN> mnotes; std::vector<int> held;
   Track() { defaults(); }
@@ -122,7 +122,8 @@ struct Engine {
     const int N = s->n(), mode = int(std::lround(P[I0 + 6] * 4)), root = int(std::lround(P[I0 + 9] * 127)), bars = int(std::lround(P[I0 + 8] * 16)); double a = clampf(P[I0 + 4], 0, 1) * N, b = clampf(P[I0 + 5], 0, 1) * N; if (b < a + 16) b = std::min<double>(N, a + 16);
     double rate = s->rate / sr; if (mode == 2) { const int k = ((pitch - 60) % 16 + 16) % 16; const double w = (b - a) / 16; a += k * w; b = a + w; } else rate *= std::pow(2.0, (pitch - root) / 12.0);
     v->on = true; v->s = s; v->pitch = pitch; v->vel = vel; v->gate = gate; v->stage = 1; v->aenv = P[I0] < 0.005f ? 1 : 0; v->order = ++T.order; v->start = a; v->end = b - 1; v->rate = rate; v->rev = P[I0 + 10] > 0.5f; v->loop = mode == 1 || mode == 4; v->oneshot = mode == 0; v->grain = mode == 4; v->gtimer = 0; v->scan = 0; for (auto& g : v->g) g.on = false;
-    v->stretch = P[I0 + 7] > 0.5f; v->adv = bars > 0 ? (b - a) / (bars * 16.0 * TPS * tickSamples()) : s->rate / sr; v->pos = v->rev ? v->end : a; v->gb[0] = v->gb[1] = v->pos; v->gp[0] = 0; v->gp[1] = 0.5f;
+    v->stretch = P[I0 + 7] > 0.5f; v->adv = bars > 0 ? (b - a) / (bars * 16.0 * TPS * tickSamples()) : s->rate / sr; v->pos = v->rev ? v->end : a; v->gp[0] = 0; v->gp[1] = 0.5f; v->seat(sr);
+    if (!v->stretch && bars > 0 && mode == 0) v->rate = v->adv;
   }
   void noteOff(int t, int pitch) {
     if (t < 0 || t >= nT) return; Track& T = *trk[t];
@@ -162,6 +163,15 @@ struct Engine {
     if (metro) for (int q = int(std::ceil(a / 96)); q * 96 < b; q++) { metroLeft = int(sr * 0.03f); metroHz = (q % 4 == 0) ? 1600.f : 1000.f; }
     if (mode == 1) { if (Block* B = blockAt(edT, edB)) seqBlock(edT, *B, a, b); return; }
     for (int t = 0; t < nT; t++) for (size_t i = 0; i < trk[t]->pl.size(); i++) { const Place p = trk[t]->pl[i]; Block* B = blockAt(t, p.b); if (!B) continue; const double s = double(p.bar) * BAR, e = s + B->len(); if (b <= s || a >= e) continue; seqBlock(t, *B, std::max(a, s) - s, std::min(b, e) - s); }
+  }
+  // starting in the middle of a long sample: pick it up where it would have been by now
+  void chase() {
+    if (mode != 0) return; const double ts = tickSamples();
+    for (int t = 0; t < nT; t++) { Track& T = *trk[t]; if (T.type != T_SAMPLER) continue;
+      for (size_t i = 0; i < T.pl.size(); i++) { const Place p = T.pl[i]; Block* B = blockAt(t, p.b); if (!B) continue; const double local = tick - double(p.bar) * BAR; if (local <= 0 || local >= B->len()) continue;
+        for (auto& n : B->c.notes) { if (n.len < BAR / 2 || n.start >= local || n.start + n.len <= local) continue; const double el = (local - n.start) * ts;
+          noteOn(t, n.pitch, n.vel, std::max(64, int((n.start + n.len - local) * ts)));
+          for (auto& v : T.pv) if (v.on && v.order == T.order && !v.grain) { const double d = el * (v.stretch ? v.adv : v.rate); if (v.rev) v.pos -= d; else v.pos += d; v.gp[0] = 0; v.gp[1] = 0.5f; v.seat(sr); } } } }
   }
   // SONG plays the timeline (round the loop bars if the loop is on); BLOCK plays only the block being edited, round and round
   void advance(int n) {
@@ -249,10 +259,10 @@ struct Engine {
           const int i0 = std::min(N - 2, std::max(0, int(v.pos))); const float f = float(v.pos - i0); a = L[i0] + (L[i0 + 1] - L[i0]) * f; b = R[i0] + (R[i0 + 1] - R[i0]) * f; v.pos += v.rev ? -v.rate : v.rate;
           const double left = v.rev ? v.pos - v.start : v.end - v.pos; if (!v.loop && left < 96) { const float e = float(std::max(0.0, left) / 96); a *= e; b *= e; }
         } else {   // time-stretch: two overlapping grains walk through the sound at the song's speed, each playing at the note's pitch
-          if (v.pos > v.end) { if (v.loop) v.pos = v.start; else { v.on = false; break; } }
-          for (int g = 0; g < 2; g++) { v.gp[g] += 1 / G; if (v.gp[g] >= 1) { v.gp[g] -= 1; v.gb[g] = v.pos; } const float w = 0.5f - 0.5f * std::cos(2 * PI * v.gp[g]); double sp = v.gb[g] + v.gp[g] * G * v.rate;
-            if (sp > v.end) sp = v.end; const int i0 = std::min(N - 2, std::max(0, int(sp))); const float f = float(sp - i0); a += (L[i0] + (L[i0 + 1] - L[i0]) * f) * w; b += (R[i0] + (R[i0 + 1] - R[i0]) * f) * w; }
-          v.pos += v.adv;
+          if (v.pos > v.end || v.pos < v.start) { if (v.loop) v.pos = v.rev ? v.end : v.start; else { v.on = false; break; } }
+          for (int g = 0; g < 2; g++) { v.gp[g] += 1 / G; if (v.gp[g] >= 1) { v.gp[g] -= 1; const double dir = v.rev ? -v.rate : v.rate; v.gb[g] = SampVoice::align(L, N, v.pos, v.gb[1 - g] + dir * v.gp[1 - g] * G, dir, int(s.rate * 0.012f), int(sr * 0.02f)); } const float w = 0.5f - 0.5f * std::cos(2 * PI * v.gp[g]); double sp = v.gb[g] + (v.rev ? -1.0 : 1.0) * v.gp[g] * G * v.rate;
+            if (sp > v.end) sp = v.end; if (sp < v.start) sp = v.start; const int i0 = std::min(N - 2, std::max(0, int(sp))); const float f = float(sp - i0); a += (L[i0] + (L[i0 + 1] - L[i0]) * f) * w; b += (R[i0] + (R[i0 + 1] - R[i0]) * f) * w; }
+          v.pos += v.rev ? -v.adv : v.adv;
         }
         const float g = v.aenv * v.vel * gain; l[i] += a * g; r[i] += b * g;
       }
@@ -340,7 +350,8 @@ struct Engine {
       for (size_t k = 0; k < T.blocks.size(); k++) { const Block& B = T.blocks[k]; snprintf(b, sizeof b, "blk add %d %d ", t, B.bars); o += b; qs(o, B.name); o += "\n";
         for (auto& n : B.c.notes) { if (n.ch < 100) snprintf(b, sizeof b, "n %d %d %d %d %d %.3g %d\n", t, int(k), n.start, n.len, n.pitch, n.vel, n.ch); else snprintf(b, sizeof b, "n %d %d %d %d %d %.3g\n", t, int(k), n.start, n.len, n.pitch, n.vel); o += b; }
         for (auto& l : B.c.lanes) { snprintf(b, sizeof b, "au %d %d %d", t, int(k), l.param); o += b; for (float v : l.v) fl(o, v); o += "\n"; } }
-      for (auto& p : T.pl) { snprintf(b, sizeof b, "pl add %d %d %d\n", t, p.bar, p.b); o += b; } }
+      for (auto& p : T.pl) { if (p.row) snprintf(b, sizeof b, "pl add %d %d %d %d\n", t, p.bar, p.b, p.row); else snprintf(b, sizeof b, "pl add %d %d %d\n", t, p.bar, p.b); o += b; }
+      for (int i = 0; i < 18; i++) if (T.meta[i]) { snprintf(b, sizeof b, "trk meta %d %d %d\n", t, i, T.meta[i]); o += b; } }
     snprintf(b, sizeof b, "loop %d %d %d\n", int(loopOn), loopA, loopB); o += b;
     o += "m"; for (int i = 0; i < NM; i++) fl(o, M[i]); o += "\npall 16"; for (int i = 0; i < NP; i++) fl(o, inP[i]); o += "\n";
     snprintf(b, sizeof b, "ref %d\n", refId); o += b; if (ring || duckT >= 0) { snprintf(b, sizeof b, "ring %d\nducksrc %d\n", ring, duckT); o += b; } if (fgIn >= 0 || fgRes >= 0) { snprintf(b, sizeof b, "fg in %d\nfg res %d\n", fgIn, fgRes); o += b; }
@@ -358,10 +369,10 @@ struct Engine {
     return o; }
   Clip* clip(int t, int b) { Block* B = blockAt(t, b); return B ? &B->c : nullptr; }
   // put a block on the timeline; whatever it lands on makes way
-  void place(int t, int bar, int b) {
+  void place(int t, int bar, int b, int row = 0) {
     Block* B = blockAt(t, b); if (!B || bar < 0 || bar > 999) return; Track& T = *trk[t]; const int e = bar + B->bars;
     T.pl.erase(std::remove_if(T.pl.begin(), T.pl.end(), [&](const Place& p) { Block* o = blockAt(t, p.b); const int oe = p.bar + (o ? o->bars : 1); return !(oe <= bar || p.bar >= e); }), T.pl.end());
-    T.pl.push_back({bar, b}); std::sort(T.pl.begin(), T.pl.end(), [](const Place& x, const Place& y) { return x.bar < y.bar; }); }
+    T.pl.push_back({bar, b, std::max(0, std::min(63, row))}); std::sort(T.pl.begin(), T.pl.end(), [](const Place& x, const Place& y) { return x.bar < y.bar; }); }
   // the ring keeps scene n in bars n*8 .. n*8+8; a track's block (1, 2, 4 or 8 bars) is laid end to end to fill them
   void ringPlace(int t, int sc) { if (t < 0 || t >= nT) return; Track& T = *trk[t]; if (sc < 0 || sc >= int(T.blocks.size())) return; auto& pl = T.pl; pl.erase(std::remove_if(pl.begin(), pl.end(), [&](const Place& p) { return p.bar >= sc * 8 && p.bar < sc * 8 + 8; }), pl.end());
     int bars = T.blocks[sc].bars; bars = bars >= 8 ? 8 : bars >= 4 ? 4 : bars >= 2 ? 2 : 1; T.blocks[sc].bars = bars; for (int k = 0; k < 8 / bars; k++) pl.push_back({sc * 8 + k * bars, sc}); std::sort(pl.begin(), pl.end(), [](const Place& x, const Place& y) { return x.bar < y.bar; }); }
@@ -371,7 +382,7 @@ struct Engine {
   std::string exec(const std::string& line, bool loading = false) {
     auto a = split(line); if (a.empty()) return ""; const std::string& c = a[0]; auto I = [&](size_t i) { return i < a.size() ? atoi(a[i].c_str()) : 0; }; auto F = [&](size_t i) { return i < a.size() ? float(atof(a[i].c_str())) : 0.f; };
     bool edit = true;
-    if (c == "p") { float* P = params(I(1)); const int k = I(2); if (P && k >= 0 && k < NP) { P[k] = clampf(F(3), 0, 1); if (recOn && playing && I(1) < nT) { double local = 0; if (Block* B = playingBlock(I(1), tick, local)) setAutoB(*B, k, int(local / TPS), P[k]); } } edit = false; }
+    if (c == "p") { float* P = params(I(1)); const int k = I(2); if (P && k >= 0 && k < NP) { P[k] = clampf(F(3), 0, 1); if (I(1) >= 0 && I(1) < nT) trk[I(1)]->Pe[k] = P[k]; if (recOn && playing && I(1) < nT) { double local = 0; if (Block* B = playingBlock(I(1), tick, local)) setAutoB(*B, k, int(local / TPS), P[k]); } } edit = false; }
     else if (c == "nudge") { float* P = params(I(1)); const int k = I(2); if (P && k >= 0 && k < NP) P[k] = clampf(P[k] + F(3), 0, 1); }
     else if (c == "mnudge") { const int k = I(1); if (k >= 0 && k < NM) M[k] = clampf(M[k] + F(2), 0, 1); }
     else if (c == "pall") { float* P = params(I(1)); if (P) for (int i = 0; i < NP && i + 2 < int(a.size()); i++) P[i] = F(i + 2); }
@@ -390,14 +401,14 @@ struct Engine {
           int len = int(std::lround((local - pend[i].start) / TPS)) * TPS; if (len <= 0) len += plen; len = std::max(TPS, std::min(len, plen));
           addNoteB(*B, pend[i].start, len, pitch, pend[i].vel); if (pend[i].start > local) suppress.push_back({t, pitch, pend[i].start}); version++; } pend.erase(pend.begin() + i); break; }
       edit = false; }
-    else if (c == "play") { if (!playing) { playing = true; ended = false; if (mode == 0 && !loopOn && tick >= double(songBars()) * BAR) tick = 0; loud.reset(); } }
+    else if (c == "play") { if (!playing) { playing = true; ended = false; if (mode == 0 && !loopOn && tick >= double(songBars()) * BAR) tick = 0; loud.reset(); chase(); } }
     else if (c == "stop") { if (!playing) tick = (mode == 0 && loopOn) ? double(loopA) * BAR : 0; playing = false; allOff(); }
-    else if (c == "seek") { tick = double(std::max(0, std::min(999, I(1)))) * BAR; allOff(); }
+    else if (c == "seek") { tick = double(std::max(0, std::min(999, I(1)))) * BAR; allOff(); if (playing) chase(); }
     else if (c == "mode") { const int m = I(1) ? 1 : 0; if (m != mode) { mode = m; tick = a.size() > 2 ? double(std::max(0, I(2))) * BAR : 0; allOff(); } }
     else if (c == "ed") { const int t = I(1), b = I(2); if (blockAt(t, b)) { if (t != edT || b != edB) { edT = t; edB = b; if (mode == 1) { tick = 0; allOff(); } } } }
     else if (c == "loop") { loopOn = I(1) != 0; if (a.size() > 3) { loopA = std::max(0, std::min(998, I(2))); loopB = std::max(loopA + 1, std::min(999, I(3))); } }
     else if (c == "qloop") { const int qa = std::max(0, std::min(998, I(1))), qb = std::max(qa + 1, std::min(999, I(2))); if (playing && loopOn && mode == 0) { if (qa == loopA && qb == loopB) qA = qB = -1; else { qA = qa; qB = qb; } } else { mode = 0; loopOn = true; loopA = qa; loopB = qb; qA = qB = -1; if (!playing) tick = double(loopA) * BAR; } }
-    else if (c == "ducksrc") duckT = std::max(-1, std::min(MAXT - 1, I(1))); else if (c == "ring") { const int v = std::max(0, std::min(2, I(1))); if (v == 2 && ring == 1) { for (int t = 0; t < std::min(nT, 8); t++) { Track& T = *trk[t]; T.pl.clear(); for (int sc = 0; sc < std::min<int>(8, T.blocks.size()); sc++) ringPlace(t, sc); } loopA = std::min(7, loopA) * 8; loopB = loopA + ringBars(loopA / 8); qA = qB = -1; } ring = v; }
+    else if (c == "ducksrc") duckT = std::max(-1, std::min(MAXT - 1, I(1))); else if (c == "ring") { const int v = std::max(0, std::min(3, I(1))); if (v == 2 && ring == 1) { for (int t = 0; t < std::min(nT, 8); t++) { Track& T = *trk[t]; T.pl.clear(); for (int sc = 0; sc < std::min<int>(8, T.blocks.size()); sc++) ringPlace(t, sc); } loopA = std::min(7, loopA) * 8; loopB = loopA + ringBars(loopA / 8); qA = qB = -1; } ring = v; }
     else if (c == "fg") { const std::string w = a.size() > 1 ? a[1] : ""; const float v = F(2); edit = false;
       if (w == "bars") fg.bars = I(2); else if (w == "depth") fg.depth = std::max(1, std::min(6, I(2))); else if (w == "own") fg.own = I(2) != 0; else if (w == "third") fg.third = I(2) == 4 ? 4 : 3; else if (w == "gate") fg.gate = std::max(0, std::min(8, I(2))); else if (w == "seed") fg.seed = uint32_t(std::max(1, I(2)));
       else if (w == "cut") fg.cut = clampf(v, -1, 1); else if (w == "size") fg.size = clampf(v, -1, 1); else if (w == "gatk") fg.gatk = clampf(v, -1, 1); else if (w == "gbody") fg.gbody = clampf(v, -1, 1); else if (w == "space") fg.space = clampf(v, 0, 2); else if (w == "drive") fg.drive = clampf(v, 0, 2);
@@ -423,7 +434,7 @@ struct Engine {
     else if (c == "trk") { const std::string& s = a.size() > 1 ? a[1] : c; const int t = I(2);
       if (s == "add") { const int r = addTrack(I(2)); version++; return std::to_string(r); }
       if (t < 0 || t >= nT) return ""; Track& T = *trk[t];
-      if (s == "del") delTrack(t); else if (s == "eng") T.eng = I(3) & 3; else if (s == "smp") T.smp = I(3); else if (s == "ch") T.midiCh = I(3) & 15; else if (s == "mute") T.mute = I(3) != 0; else if (s == "solo") T.solo = I(3) != 0; else if (s == "name" && a.size() > 3) T.name = a[3];
+      if (s == "del") delTrack(t); else if (s == "eng") T.eng = I(3) & 3; else if (s == "smp") T.smp = I(3); else if (s == "meta") { const int k = I(3); if (k >= 0 && k < 18) T.meta[k] = I(4); } else if (s == "ch") T.midiCh = I(3) & 15; else if (s == "mute") T.mute = I(3) != 0; else if (s == "solo") T.solo = I(3) != 0; else if (s == "name" && a.size() > 3) T.name = a[3];
       else if (s == "type") { T.silence(); T.type = I(3) & 3; } }
     else if (c == "pad") { const int t = I(1), i = I(2); if (t >= 0 && t < nT && i >= 0 && i < NPADS) { Pad& p = trk[t]->pads[i];
         if (a.size() >= 10) { p.type = ((I(3) % D_COUNT) + D_COUNT) % D_COUNT; p.tune = F(4); p.decay = F(5); p.level = F(6); p.pan = F(7); p.tone = F(8); p.smp = I(9); }
@@ -451,14 +462,18 @@ struct Engine {
         else if (a.size() == 6 && !loading) setAutoB(*B, k, I(4), F(5)); else if (k >= 0 && k < NP) { Lane* L = nullptr; for (auto& l : cl->lanes) if (l.param == k) L = &l; if (!L) { cl->lanes.push_back({k, {}}); L = &cl->lanes.back(); } L->v.clear(); for (size_t i = 4; i < a.size() && i < 4 + MAXSTEPS; i++) L->v.push_back(F(i)); } } }
     else if (c == "pl") { const std::string s = a.size() > 1 ? a[1] : ""; const int t = I(2); if (t < 0 || t >= nT) return ""; Track& T = *trk[t]; const int bar = I(3);
       auto at = [&](int br) { for (size_t i = 0; i < T.pl.size(); i++) { Block* B = blockAt(t, T.pl[i].b); if (br >= T.pl[i].bar && br < T.pl[i].bar + (B ? B->bars : 1)) return int(i); } return -1; };
-      if (s == "add") place(t, bar, I(4)); else if (s == "del") { const int i = at(bar); if (i >= 0) T.pl.erase(T.pl.begin() + i); }
+      if (s == "add") place(t, bar, I(4), a.size() > 5 ? I(5) : 0); else if (s == "del") { const int i = at(bar); if (i >= 0) T.pl.erase(T.pl.begin() + i); }
       else if (s == "move") { const int i = at(bar); if (i >= 0 && I(4) >= 0) { const int b = T.pl[i].b; T.pl.erase(T.pl.begin() + i); place(t, I(4), b); } }
       else if (s == "dup") { const int i = at(bar); if (i >= 0) { Block* B = blockAt(t, T.pl[i].b); if (B) place(t, T.pl[i].bar + B->bars, T.pl[i].b); } }
       else if (s == "clear") { T.pl.clear(); allOff(); } }
+    else if (c == "smpinfo") { auto sp = getSmp(I(1)); edit = false; if (!sp || sp->n() < 16) return "";   // seconds; key (0..11 major, 12..23 minor, -1 unknown); how sure (0..1); peak
+      const int n = sp->n(); std::vector<float> mono(std::min(n, int(sp->rate * 60))); float pk = 0; for (size_t i = 0; i < mono.size(); i++) { mono[i] = 0.5f * (sp->L[i] + sp->R[i]); pk = std::max(pk, std::fabs(mono[i])); } double conf = 0; const int k = Forge::detectKey(mono, sp->rate, conf);
+      double ch[12]; Forge::chromaOf(mono, sp->rate, ch); std::string out; char o[96]; snprintf(o, sizeof o, "%.4f;%d;%.3f;%.3f", n / sp->rate, k, conf, pk); out = o; for (int i = 0; i < 12; i++) { snprintf(o, sizeof o, ";%d", int(std::lround(ch[i] * 1000))); out += o; } return out; }
     else if (c == "smp") { const int id = I(1); if (id >= 0 && id < 4096) { if (id >= int(smp.size())) smp.resize(id + 1); if (!smp[id]) smp[id] = std::make_shared<Sample>(); if (a.size() > 2) smp[id]->name = a[2]; if (a.size() > 3) smp[id]->path = a[3]; } }
     else if (c == "sel") { if (a.size() > 2) sel[a[1]] = I(2); }
     else if (c == "ref") { if (a.size() > 2) refOn = I(2) != 0; else { refId = I(1); } refPos = refOn ? refPos : 0; }
     else if (c == "pre") { preOn = false; }
+    else if (c == "hush") { if (a.size() > 1) { if (I(1) >= 0 && I(1) < nT) for (auto& v : trk[I(1)]->pv) { v.on = false; v.s.reset(); } } else allOff(); preOn = false; edit = false; }
     else if (c == "lufs") loud.reset();
     else if (c == "mark") { mark(); edit = false; }
     else if (c == "bump") {}
@@ -484,14 +499,15 @@ struct Engine {
     o += ",\"sel\":{"; { bool f = true; for (auto& kv : sel) { if (!f) o += ','; f = false; qs(o, kv.first); snprintf(b, sizeof b, ":%d", kv.second); o += b; } } o += "},\"M\":["; for (int i = 0; i < NM; i++) { if (i) o += ','; num(M[i]); } o += "],\"inP\":["; for (int i = 0; i < NP; i++) { if (i) o += ','; num(inP[i]); }
     o += "],\"tracks\":[";
     for (int t = 0; t < nT; t++) { Track& T = *trk[t]; if (t) o += ','; snprintf(b, sizeof b, "{\"type\":%d,\"eng\":%d,\"smp\":%d,\"ch\":%d,\"mute\":%d,\"solo\":%d,\"name\":", T.type, T.eng, T.smp, T.midiCh, int(T.mute), int(T.solo)); o += b; qs(o, T.name);
+      o += ",\"meta\":["; for (int i = 0; i < 18; i++) { snprintf(b, sizeof b, i ? ",%d" : "%d", T.meta[i]); o += b; } o += "]";
       o += ",\"P\":["; for (int i = 0; i < NP; i++) { if (i) o += ','; num(T.P[i]); } o += "]";
       if (T.type == T_DRUM) { o += ",\"pads\":["; for (int i = 0; i < NPADS; i++) { const Pad& p = T.pads[i]; if (i) o += ','; snprintf(b, sizeof b, "{\"type\":%d,\"tune\":%.3g,\"decay\":%.3g,\"level\":%.3g,\"pan\":%.3g,\"tone\":%.3g,\"smp\":%d}", p.type, p.tune, p.decay, p.level, p.pan, p.tone, p.smp); o += b; } o += "]"; }
-      o += ",\"pl\":["; for (size_t i = 0; i < T.pl.size(); i++) { if (i) o += ','; snprintf(b, sizeof b, "[%d,%d]", T.pl[i].bar, T.pl[i].b); o += b; }
+      o += ",\"pl\":["; for (size_t i = 0; i < T.pl.size(); i++) { if (i) o += ','; snprintf(b, sizeof b, "[%d,%d,%d]", T.pl[i].bar, T.pl[i].b, T.pl[i].row); o += b; }
       o += "],\"blocks\":["; for (size_t k = 0; k < T.blocks.size(); k++) { const Block& B = T.blocks[k]; if (k) o += ','; snprintf(b, sizeof b, "{\"bars\":%d,\"name\":", B.bars); o += b; qs(o, B.name); o += ",\"n\":["; bool f = true;
         for (auto& n : B.c.notes) { if (!f) o += ','; f = false; if (n.ch < 100) snprintf(b, sizeof b, "[%d,%d,%d,%.3g,%d]", n.start, n.len, n.pitch, n.vel, n.ch); else snprintf(b, sizeof b, "[%d,%d,%d,%.3g]", n.start, n.len, n.pitch, n.vel); o += b; }
         o += "],\"a\":{"; f = true; for (auto& l : B.c.lanes) { if (!f) o += ','; f = false; snprintf(b, sizeof b, "\"%d\":[", l.param); o += b; for (size_t i = 0; i < l.v.size(); i++) { if (i) o += ','; num(l.v[i]); } o += "]"; } o += "}}"; }
       o += "]}"; }
-    o += "],\"smp\":["; { bool f = true; for (size_t i = 0; i < smp.size(); i++) if (smp[i]) { if (!f) o += ','; f = false; snprintf(b, sizeof b, "{\"id\":%d,\"sec\":%.3g,\"name\":", int(i), smp[i]->n() / smp[i]->rate); o += b; qs(o, smp[i]->name); o += "}"; } }
+    o += "],\"smp\":["; { bool f = true; for (size_t i = 0; i < smp.size(); i++) if (smp[i]) { if (!f) o += ','; f = false; snprintf(b, sizeof b, "{\"id\":%d,\"sec\":%.6g,\"name\":", int(i), smp[i]->n() / smp[i]->rate); o += b; qs(o, smp[i]->name); o += "}"; } }
     o += "]}"; return o;
   }
   // fast numbers for the meters: no lock needed, read many times a second

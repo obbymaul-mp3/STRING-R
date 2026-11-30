@@ -23,6 +23,11 @@ jobs:
           ./smhost test app/src/main/assets/demo.smx
           g++ -std=c++17 -O1 -fsanitize=address,undefined -fno-sanitize-recover=undefined -Iapp/src/main/cpp/engine enginetest/fuzz.cpp -o smfuzz
           timeout 1500 ./smfuzz app/src/main/assets/demo.smx 1
+      - name: Listen to the engine (loops in time and in key)
+        continue-on-error: true
+        run: |
+          python3 -m pip install --user --break-system-packages numpy || python3 -m pip install --user numpy
+          SMHOST=./smhost python3 tools/deck_check.py
       - name: Build
         run: gradle :app:assembleDebug --no-daemon --stacktrace
       - name: Name the APK

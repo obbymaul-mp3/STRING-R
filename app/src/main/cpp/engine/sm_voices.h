@@ -53,6 +53,17 @@ struct SynthVoice {
 struct SampVoice {
   bool on = false; int pitch = 60, stage = 0, gate = -1; float vel = 1, aenv = 0; double pos = 0, rate = 1, start = 0, end = 0, adv = 1; bool loop = false, stretch = false, rev = false, oneshot = false; uint32_t order = 0;
   double gb[2] = {0, 0}; float gp[2] = {0, 0.5f}; std::shared_ptr<Sample> s;
+  // time-stretch plays two overlapping grains. The second is seated as if it had started half a grain ago, so a sound is whole from its first sample.
+  void seat(float sr) { const double dir = rev ? -rate : rate; gb[0] = pos; gb[1] = pos - dir * 0.5 * (sr * 0.045f); }
+  // where the next grain should start: near "want" (where the song says we are), but lined up with what the other grain is in the middle of
+  // playing (q), so that the two add up to one clean sound and not a blur. step = source samples for each sample played, negative backwards.
+  static double align(const float* L, int N, double want, double q, double step, int reach, int win) {
+    const double span = step * win, lo = std::min(0.0, span), hi = std::max(0.0, span);
+    if (q + lo < 1 || q + hi > N - 2 || want - reach + lo < 1 || want + reach + hi > N - 2) return want;
+    auto cost = [&](int d, float stop) { float c = 0; const double a0 = want + d; for (int i = 0; i < win; i += 4) { c += std::fabs(L[int(a0 + step * i)] - L[int(q + step * i)]); if (c > stop) break; } return c; };
+    float best = cost(0, 1e30f); int bd = 0; if (best < 1e-4f) return want;
+    for (int d = 2; d <= reach; d += 2) { const float a = cost(d, best); if (a < best) { best = a; bd = d; } const float b = cost(-d, best); if (b < best) { best = b; bd = -d; } }
+    return want + bd; }
   // grain mode: a cloud of short overlapping pieces
   struct G { bool on = false; double pos = 0, rate = 1; float ph = 0, inc = 0, gl = 1, gr = 1; } g[12]; float gtimer = 0; double scan = 0; bool grain = false;
 };

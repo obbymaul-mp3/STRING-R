@@ -49,6 +49,11 @@ object Studio {
     private fun projectsDir() = dir("projects")
     private fun takesDir() = dir("takes")
     private fun kitsDir() = dir("kits")
+    private fun starterDir() = dir("starter")
+    /** The sounds the app ships with are copied out once, so they can be browsed and loaded like any other file. */
+    private fun installStarter(ctx: Context) {
+        try { val d = starterDir(); for (n in ctx.assets.list("starter") ?: emptyArray()) { val f = File(d, n); if (!f.exists() || f.length() == 0L) ctx.assets.open("starter/$n").use { i -> f.outputStream().use { o -> i.copyTo(o) } } } } catch (e: Exception) { android.util.Log.e("StringerMax", "starter", e) }
+    }
     private fun safe(name: String) = name.replace(Regex("[^A-Za-z0-9 ._-]"), " ").trim().ifEmpty { "SONG" }
     private fun stamp() = SimpleDateFormat("yyyy-MM-dd HH.mm.ss", Locale.US).format(Date())
 
@@ -62,7 +67,7 @@ object Studio {
             else { Native.loadProject(ctx.assets.open("demo.smx").bufferedReader().use { it.readText() }); project = "" }
         } catch (e: Exception) { android.util.Log.e("StringerMax", "boot project", e) }
         lastEdits = Native.edits()
-        Thread { loadMissing() }.start()
+        Thread { installStarter(ctx.applicationContext); loadMissing() }.start()
         startMidi(ctx.applicationContext); main.post(ticker)
         Thread({ midiPump() }, "midi-out").start()
     }
@@ -112,6 +117,7 @@ object Studio {
     // ---------------------------------------------------------------- the file browser
     private fun roots(): List<Pair<String, String>> {
         val out = ArrayList<Pair<String, String>>(); val c = app ?: return out
+        try { val st = starterDir(); if ((st.list()?.size ?: 0) > 0) out.add("STARTER SOUNDS" to st.absolutePath) } catch (e: Exception) {}
         out.add("THOR STORAGE" to "/storage/emulated/0")
         try { for (d in c.getExternalFilesDirs(null)) { if (d == null) continue; val p = d.absolutePath; val i = p.indexOf("/Android/"); if (i > 0) { val root = p.substring(0, i); if (root != "/storage/emulated/0") out.add("SD CARD" to root) } } } catch (e: Exception) {}
         out.add("MY TAKES AND BOUNCES" to takesDir().absolutePath)
@@ -323,14 +329,14 @@ object Studio {
     fun key(e: KeyEvent): Boolean {
         val down = e.action == KeyEvent.ACTION_DOWN; val first = down && e.repeatCount == 0
         when (e.keyCode) {
-            KeyEvent.KEYCODE_BUTTON_A -> { if (first) act("A1") else if (!down) act("A0") }   // A presses whatever the stick cursor points at
-            KeyEvent.KEYCODE_BUTTON_B -> if (first) act("B")          // the ring: remove the step in hand, or mute
-            KeyEvent.KEYCODE_BUTTON_X -> if (first) act("X")          // the ring: capture
-            KeyEvent.KEYCODE_BUTTON_Y -> if (first) act("Y")          // the ring: dice
+            KeyEvent.KEYCODE_BUTTON_A -> { if (first) act("A1") else if (!down) act("A0") }   // paste the chosen riff at the cursor
+            KeyEvent.KEYCODE_BUTTON_B -> if (first) act("B")          // delete the block under the cursor
+            KeyEvent.KEYCODE_BUTTON_X -> if (first) act("X")          // pick up the riff under the cursor, or hear the chosen one
+            KeyEvent.KEYCODE_BUTTON_Y -> if (first) act("Y")          // the menu
             KeyEvent.KEYCODE_BUTTON_START -> if (first) act("PLAY")
-            KeyEvent.KEYCODE_BUTTON_SELECT -> if (first) act("VIEW")  // the small screen's next page
-            KeyEvent.KEYCODE_BUTTON_L1 -> if (first) act("L1")        // the ring: previous scene
-            KeyEvent.KEYCODE_BUTTON_R1 -> if (first) act("R1")        // the ring: next scene
+            KeyEvent.KEYCODE_BUTTON_SELECT -> if (first) act("VIEW")  // between the riffs and the song
+            KeyEvent.KEYCODE_BUTTON_L1 -> if (first) act("L1")        // previous riff
+            KeyEvent.KEYCODE_BUTTON_R1 -> if (first) act("R1")        // next riff
             KeyEvent.KEYCODE_BUTTON_THUMBL -> if (first) act("REC")
             KeyEvent.KEYCODE_BUTTON_THUMBR -> if (first) { Native.cmd("undo"); say("UNDO") }
             KeyEvent.KEYCODE_BUTTON_L2 -> { if (first) Native.cmd("perf 0 0.22") else if (!down) Native.cmd("perf 0 0.5") }

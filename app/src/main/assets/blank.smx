@@ -1,325 +1,140 @@
 smx 2
-title "NEW RING"
-bpm 138
+title "NEW SONG"
+bpm 120
 swing 0
-key 9 1
-trk add 0
-pad 0 0 0 0.45 0.4 0.9 0.5 0.45 -1
-pad 0 1 10 0.5 0.5 0.8 0.5 0.5 -1
-pad 0 2 10 0.5 0.5 0.8 0.5 0.5 -1
-pad 0 3 10 0.5 0.5 0.8 0.5 0.5 -1
-pad 0 4 10 0.5 0.5 0.8 0.5 0.5 -1
-pad 0 5 10 0.5 0.5 0.8 0.5 0.5 -1
-pad 0 6 10 0.5 0.5 0.8 0.5 0.5 -1
-pad 0 7 10 0.5 0.5 0.8 0.5 0.5 -1
-pad 0 8 10 0.5 0.5 0.8 0.5 0.5 -1
-pad 0 9 10 0.5 0.5 0.8 0.5 0.5 -1
-pad 0 10 10 0.5 0.5 0.8 0.5 0.5 -1
-pad 0 11 10 0.5 0.5 0.8 0.5 0.5 -1
-pad 0 12 10 0.5 0.5 0.8 0.5 0.5 -1
-pad 0 13 10 0.5 0.5 0.8 0.5 0.5 -1
-pad 0 14 10 0.5 0.5 0.8 0.5 0.5 -1
-pad 0 15 10 0.5 0.5 0.8 0.5 0.5 -1
-p 0 16 0
-p 0 0 0.8
-trk name 0 "KICK"
-trk add 0
-pad 1 0 2 0.5 0.45 0.75 0.5 0.5 -1
-pad 1 1 10 0.5 0.5 0.8 0.5 0.5 -1
-pad 1 2 10 0.5 0.5 0.8 0.5 0.5 -1
-pad 1 3 10 0.5 0.5 0.8 0.5 0.5 -1
-pad 1 4 10 0.5 0.5 0.8 0.5 0.5 -1
-pad 1 5 10 0.5 0.5 0.8 0.5 0.5 -1
-pad 1 6 10 0.5 0.5 0.8 0.5 0.5 -1
-pad 1 7 10 0.5 0.5 0.8 0.5 0.5 -1
-pad 1 8 10 0.5 0.5 0.8 0.5 0.5 -1
-pad 1 9 10 0.5 0.5 0.8 0.5 0.5 -1
-pad 1 10 10 0.5 0.5 0.8 0.5 0.5 -1
-pad 1 11 10 0.5 0.5 0.8 0.5 0.5 -1
-pad 1 12 10 0.5 0.5 0.8 0.5 0.5 -1
-pad 1 13 10 0.5 0.5 0.8 0.5 0.5 -1
-pad 1 14 10 0.5 0.5 0.8 0.5 0.5 -1
-pad 1 15 10 0.5 0.5 0.8 0.5 0.5 -1
-p 1 16 0
+key 0 0
+trk add 2
+trk name 0 "EMPTY"
+p 0 0 0.7
+blk add 0 1 "A"
+blk add 0 1 "B"
+blk add 0 1 "C"
+blk add 0 1 "D"
+trk add 2
+trk name 1 "EMPTY"
 p 1 0 0.7
-trk name 1 "CLAP"
-trk add 0
-pad 2 0 3 0.6 0.25 0.68 0.5 0.7 -1
-pad 2 1 10 0.5 0.5 0.8 0.5 0.5 -1
-pad 2 2 10 0.5 0.5 0.8 0.5 0.5 -1
-pad 2 3 10 0.5 0.5 0.8 0.5 0.5 -1
-pad 2 4 10 0.5 0.5 0.8 0.5 0.5 -1
-pad 2 5 10 0.5 0.5 0.8 0.5 0.5 -1
-pad 2 6 10 0.5 0.5 0.8 0.5 0.5 -1
-pad 2 7 10 0.5 0.5 0.8 0.5 0.5 -1
-pad 2 8 10 0.5 0.5 0.8 0.5 0.5 -1
-pad 2 9 10 0.5 0.5 0.8 0.5 0.5 -1
-pad 2 10 10 0.5 0.5 0.8 0.5 0.5 -1
-pad 2 11 10 0.5 0.5 0.8 0.5 0.5 -1
-pad 2 12 10 0.5 0.5 0.8 0.5 0.5 -1
-pad 2 13 10 0.5 0.5 0.8 0.5 0.5 -1
-pad 2 14 10 0.5 0.5 0.8 0.5 0.5 -1
-pad 2 15 10 0.5 0.5 0.8 0.5 0.5 -1
-p 2 16 0
+blk add 1 1 "A"
+blk add 1 1 "B"
+blk add 1 1 "C"
+blk add 1 1 "D"
+trk add 2
+trk name 2 "EMPTY"
 p 2 0 0.7
-trk name 2 "HAT"
-trk add 0
-pad 3 0 6 0.5 0.3 0.6 0.5 0.5 -1
-pad 3 1 10 0.5 0.5 0.8 0.5 0.5 -1
-pad 3 2 10 0.5 0.5 0.8 0.5 0.5 -1
-pad 3 3 10 0.5 0.5 0.8 0.5 0.5 -1
-pad 3 4 10 0.5 0.5 0.8 0.5 0.5 -1
-pad 3 5 10 0.5 0.5 0.8 0.5 0.5 -1
-pad 3 6 10 0.5 0.5 0.8 0.5 0.5 -1
-pad 3 7 10 0.5 0.5 0.8 0.5 0.5 -1
-pad 3 8 10 0.5 0.5 0.8 0.5 0.5 -1
-pad 3 9 10 0.5 0.5 0.8 0.5 0.5 -1
-pad 3 10 10 0.5 0.5 0.8 0.5 0.5 -1
-pad 3 11 10 0.5 0.5 0.8 0.5 0.5 -1
-pad 3 12 10 0.5 0.5 0.8 0.5 0.5 -1
-pad 3 13 10 0.5 0.5 0.8 0.5 0.5 -1
-pad 3 14 10 0.5 0.5 0.8 0.5 0.5 -1
-pad 3 15 10 0.5 0.5 0.8 0.5 0.5 -1
-p 3 16 0
+blk add 2 1 "A"
+blk add 2 1 "B"
+blk add 2 1 "C"
+blk add 2 1 "D"
+trk add 2
+trk name 3 "EMPTY"
 p 3 0 0.7
-trk name 3 "PERC"
-trk add 1
-trk eng 4 1
-p 4 2 0.5
-p 4 3 0.25
-p 4 5 0
-p 4 6 0
-p 4 7 0
-p 4 9 0.8
-p 4 12 0.5
-p 4 16 0
-p 4 17 0.25
-p 4 18 0.5
-p 4 19 0.12
-p 4 20 0.1
-p 4 21 0.4
-p 4 22 0.35
-p 4 23 0.2
-p 4 24 0
-p 4 25 0.5
-p 4 26 0.5
-p 4 27 0
-p 4 31 0.4
-p 4 32 0
-p 4 33 0
-p 4 9 0.6
-p 4 0 0.75
-trk name 4 "ROLLING BASS"
-trk add 1
-trk eng 5 0
-p 5 2 0.35
-p 5 3 0.25
-p 5 5 0
-p 5 6 0
-p 5 7 0.45
-p 5 8 0.35
-p 5 12 0.5
-p 5 16 0
-p 5 17 0.3
-p 5 18 0
-p 5 19 0.3
-p 5 20 0.5
-p 5 21 0.1
-p 5 22 0.75
-p 5 23 0.32
-p 5 24 0
-p 5 25 0.7
-p 5 26 0.5
-p 5 27 0
-p 5 31 0.4
-p 5 32 0
-p 5 33 0
-p 5 9 0.35
-p 5 0 0.62
-trk name 5 "ANTHEM PLUCK"
-trk add 1
-trk eng 6 2
-p 6 2 1
-p 6 3 0.15
-p 6 5 0
-p 6 6 0
-p 6 7 0
-p 6 12 0.5
-p 6 16 0
-p 6 17 0.3
-p 6 18 0.8
-p 6 19 0.12
-p 6 20 0
-p 6 21 0
-p 6 22 0.3
-p 6 23 0.4
-p 6 24 0
-p 6 25 0.3
-p 6 26 0.75
-p 6 27 0
-p 6 31 0.6
-p 6 32 0
-p 6 33 0.25
-p 6 9 0.35
-p 6 0 0.62
-trk name 6 "CHIP LEAD"
-trk add 1
-trk eng 7 0
-p 7 2 0.7
-p 7 3 0.3
-p 7 5 0.25
-p 7 6 0
-p 7 7 0
-p 7 8 0.25
-p 7 12 0.5
-p 7 16 0
-p 7 17 0.28
-p 7 18 0.2
-p 7 19 0.2
-p 7 20 0.7
-p 7 21 0
-p 7 22 0.4
-p 7 23 0.25
-p 7 24 0
-p 7 25 1
-p 7 26 0.5
-p 7 27 0
-p 7 31 0.4
-p 7 32 0
-p 7 33 0
-p 7 9 0.45
-p 7 0 0.62
-trk name 7 "RAVE STAB"
-blk add 0 1 "SCENE 1"
-pl add 0 0 0
-blk add 0 1 "SCENE 2"
-pl add 0 1 1
-blk add 0 1 "SCENE 3"
-pl add 0 2 2
-blk add 0 1 "SCENE 4"
-pl add 0 3 3
-blk add 0 1 "SCENE 5"
-pl add 0 4 4
-blk add 0 1 "SCENE 6"
-pl add 0 5 5
-blk add 0 1 "SCENE 7"
-pl add 0 6 6
-blk add 0 1 "SCENE 8"
-pl add 0 7 7
-blk add 1 1 "SCENE 1"
-pl add 1 0 0
-blk add 1 1 "SCENE 2"
-pl add 1 1 1
-blk add 1 1 "SCENE 3"
-pl add 1 2 2
-blk add 1 1 "SCENE 4"
-pl add 1 3 3
-blk add 1 1 "SCENE 5"
-pl add 1 4 4
-blk add 1 1 "SCENE 6"
-pl add 1 5 5
-blk add 1 1 "SCENE 7"
-pl add 1 6 6
-blk add 1 1 "SCENE 8"
-pl add 1 7 7
-blk add 2 1 "SCENE 1"
-pl add 2 0 0
-blk add 2 1 "SCENE 2"
-pl add 2 1 1
-blk add 2 1 "SCENE 3"
-pl add 2 2 2
-blk add 2 1 "SCENE 4"
-pl add 2 3 3
-blk add 2 1 "SCENE 5"
-pl add 2 4 4
-blk add 2 1 "SCENE 6"
-pl add 2 5 5
-blk add 2 1 "SCENE 7"
-pl add 2 6 6
-blk add 2 1 "SCENE 8"
-pl add 2 7 7
-blk add 3 1 "SCENE 1"
-pl add 3 0 0
-blk add 3 1 "SCENE 2"
-pl add 3 1 1
-blk add 3 1 "SCENE 3"
-pl add 3 2 2
-blk add 3 1 "SCENE 4"
-pl add 3 3 3
-blk add 3 1 "SCENE 5"
-pl add 3 4 4
-blk add 3 1 "SCENE 6"
-pl add 3 5 5
-blk add 3 1 "SCENE 7"
-pl add 3 6 6
-blk add 3 1 "SCENE 8"
-pl add 3 7 7
-blk add 4 1 "SCENE 1"
-pl add 4 0 0
-blk add 4 1 "SCENE 2"
-pl add 4 1 1
-blk add 4 1 "SCENE 3"
-pl add 4 2 2
-blk add 4 1 "SCENE 4"
-pl add 4 3 3
-blk add 4 1 "SCENE 5"
-pl add 4 4 4
-blk add 4 1 "SCENE 6"
-pl add 4 5 5
-blk add 4 1 "SCENE 7"
-pl add 4 6 6
-blk add 4 1 "SCENE 8"
-pl add 4 7 7
-blk add 5 1 "SCENE 1"
-pl add 5 0 0
-blk add 5 1 "SCENE 2"
-pl add 5 1 1
-blk add 5 1 "SCENE 3"
-pl add 5 2 2
-blk add 5 1 "SCENE 4"
-pl add 5 3 3
-blk add 5 1 "SCENE 5"
-pl add 5 4 4
-blk add 5 1 "SCENE 6"
-pl add 5 5 5
-blk add 5 1 "SCENE 7"
-pl add 5 6 6
-blk add 5 1 "SCENE 8"
-pl add 5 7 7
-blk add 6 1 "SCENE 1"
-pl add 6 0 0
-blk add 6 1 "SCENE 2"
-pl add 6 1 1
-blk add 6 1 "SCENE 3"
-pl add 6 2 2
-blk add 6 1 "SCENE 4"
-pl add 6 3 3
-blk add 6 1 "SCENE 5"
-pl add 6 4 4
-blk add 6 1 "SCENE 6"
-pl add 6 5 5
-blk add 6 1 "SCENE 7"
-pl add 6 6 6
-blk add 6 1 "SCENE 8"
-pl add 6 7 7
-blk add 7 1 "SCENE 1"
-pl add 7 0 0
-blk add 7 1 "SCENE 2"
-pl add 7 1 1
-blk add 7 1 "SCENE 3"
-pl add 7 2 2
-blk add 7 1 "SCENE 4"
-pl add 7 3 3
-blk add 7 1 "SCENE 5"
-pl add 7 4 4
-blk add 7 1 "SCENE 6"
-pl add 7 5 5
-blk add 7 1 "SCENE 7"
-pl add 7 6 6
-blk add 7 1 "SCENE 8"
-pl add 7 7 7
-loop 1 0 1
+blk add 3 1 "A"
+blk add 3 1 "B"
+blk add 3 1 "C"
+blk add 3 1 "D"
+trk add 2
+trk name 4 "EMPTY"
+p 4 0 0.7
+blk add 4 1 "A"
+blk add 4 1 "B"
+blk add 4 1 "C"
+blk add 4 1 "D"
+trk add 2
+trk name 5 "EMPTY"
+p 5 0 0.7
+blk add 5 1 "A"
+blk add 5 1 "B"
+blk add 5 1 "C"
+blk add 5 1 "D"
+trk add 2
+trk name 6 "EMPTY"
+p 6 0 0.7
+blk add 6 1 "A"
+blk add 6 1 "B"
+blk add 6 1 "C"
+blk add 6 1 "D"
+trk add 2
+trk name 7 "EMPTY"
+p 7 0 0.7
+blk add 7 1 "A"
+blk add 7 1 "B"
+blk add 7 1 "C"
+blk add 7 1 "D"
+trk add 2
+trk name 8 "EMPTY"
+p 8 0 0.7
+blk add 8 1 "A"
+blk add 8 1 "B"
+blk add 8 1 "C"
+blk add 8 1 "D"
+trk add 2
+trk name 9 "EMPTY"
+p 9 0 0.7
+blk add 9 1 "A"
+blk add 9 1 "B"
+blk add 9 1 "C"
+blk add 9 1 "D"
+trk add 2
+trk name 10 "EMPTY"
+p 10 0 0.7
+blk add 10 1 "A"
+blk add 10 1 "B"
+blk add 10 1 "C"
+blk add 10 1 "D"
+trk add 2
+trk name 11 "EMPTY"
+p 11 0 0.7
+blk add 11 1 "A"
+blk add 11 1 "B"
+blk add 11 1 "C"
+blk add 11 1 "D"
+trk add 2
+trk name 12 "EMPTY"
+p 12 0 0.7
+blk add 12 1 "A"
+blk add 12 1 "B"
+blk add 12 1 "C"
+blk add 12 1 "D"
+trk add 2
+trk name 13 "EMPTY"
+p 13 0 0.7
+blk add 13 1 "A"
+blk add 13 1 "B"
+blk add 13 1 "C"
+blk add 13 1 "D"
+trk add 2
+trk name 14 "EMPTY"
+p 14 0 0.7
+blk add 14 1 "A"
+blk add 14 1 "B"
+blk add 14 1 "C"
+blk add 14 1 "D"
+trk add 2
+trk name 15 "EMPTY"
+p 15 0 0.7
+blk add 15 1 "A"
+blk add 15 1 "B"
+blk add 15 1 "C"
+blk add 15 1 "D"
+sel track 0
+sel bpmset 0
+sel keyset 0
+sel dv0 0
+sel dv1 0
+sel dv2 0
+sel dv3 0
+sel dv4 0
+sel dv5 0
+sel dv6 0
+sel dv7 0
+sel dv8 0
+sel dv9 0
+sel dv10 0
+sel dv11 0
+sel dv12 0
+sel dv13 0
+sel dv14 0
+sel dv15 0
+loop 0 0 4
 m 0.4 0.45 0.5 0.6 0.4 0.5 0.5 0.3 0.15 0.5 0.38 0.8 0 0 0 0
-ring 1
-ring 2
-ducksrc 0
+ring 3
+ducksrc -1
